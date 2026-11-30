@@ -196,9 +196,9 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .t-meta{letter-spacing:.04em}
 .t-no{position:absolute;right:26px;bottom:20px;font:700 13px/1 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--red);letter-spacing:.12em}
 .ticket.done .t-meta{padding-right:7.5em}
-.ticket .hole{display:none;position:absolute;left:50%;top:calc(62% - 9px);width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 2px 3px rgba(0,0,0,.45)}
+.ticket .hole{display:none;position:absolute;right:34px;top:58px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:inset 0 2px 3px rgba(0,0,0,.45)}
 .ticket.done .hole{display:block}
-.stamp{border:3px double var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 0%,transparent),inset 0 0 0 4px color-mix(in srgb,var(--card) 100%,transparent);font-family:var(--serif);letter-spacing:.06em;mix-blend-mode:multiply}
+.stamp{top:auto;bottom:58px;right:24px;border:3px double var(--red);box-shadow:0 0 0 2px color-mix(in srgb,var(--red) 0%,transparent),inset 0 0 0 4px color-mix(in srgb,var(--card) 100%,transparent);font-family:var(--serif);letter-spacing:.06em;mix-blend-mode:multiply}
 .stamp:not(.hide){animation:stampIn .5s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes stampIn{0%{transform:scale(2.4) rotate(-40deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(-14deg);opacity:.9}}
 /* route map */
@@ -209,7 +209,7 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .stops li::before{content:"";position:absolute;left:calc(4.2em + 17px);top:0;bottom:0;width:3px;background:var(--sea);border-radius:2px}
 .stops li:first-child::before{top:1em}
 .stops li:last-child::before{bottom:calc(100% - 1.3em)}
-.stops li span{position:relative;padding-left:26px}
+.stops li span{position:relative;padding-left:31px}
 .stops li span::before{content:"";position:absolute;left:3px;top:.42em;width:15px;height:15px;border-radius:50%;background:var(--field);border:3.5px solid var(--sea);box-sizing:border-box;z-index:1}
 .stops li:first-child span::before,.stops li:last-child span::before{width:17px;height:17px;left:2px;top:.36em;background:var(--sea);box-shadow:0 0 0 3px var(--soft),0 0 0 5px var(--sea)}
 .stops li.mine span::before{border-color:var(--red);background:var(--red)}
@@ -303,7 +303,7 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
       <div class="meters" id="meters"></div>
       <div class="summary" id="summary"></div>
     </div>
-    <div class="swap"><span>换个出发城市：</span><div class="cities" id="cities2"></div></div>
+    <div class="swap"><span>换个目的地：</span><div class="cities" id="cities2"></div></div>
     <h3 id="routeTitle">为你挑的三条路线</h3>
     <div class="mapbox" id="map"></div>
     <p class="mapnote" id="mapNote">地图上是大致位置，出发前请用地图 App 再确认。</p>
