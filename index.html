@@ -254,6 +254,7 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .tabs button[aria-selected=true]{background:var(--sea);border-color:var(--sea);color:#fff;box-shadow:0 3px 0 var(--orange)}
 .tabs button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .pane>h3:first-child{margin-top:4px}
+@media(min-width:601px){.tabs{flex-wrap:wrap;overflow:visible}}
 .pane>.swap:first-child{margin-top:0}
 @media(max-width:600px){.stepper span{display:none}.stepper .now span{display:block;white-space:nowrap}}
 </style>
@@ -381,7 +382,7 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
         <li><span class="num">119</span>火警、受伤要叫救护车</li>
         <li><span class="num">112</span>手机紧急求救</li>
         <li><span class="num">0800-011-765</span>观光署旅游咨询热线</li>
-      </ul><p class="mapnote">号码出发前请再上官方网站确认一次。学校国际处、住宿的电话可以写进上面的备忘。</p></div>
+      </ul><p class="mapnote">号码出发前请再上官方网站确认一次。学校国际处、住宿的电话可以写进「出行工具」里的备忘。</p></div>
       <div class="box"><b>出发前检查</b><ul class="pack" id="pack"></ul></div>
     </div>
     </div>
@@ -789,7 +790,7 @@ function renderBudget(){
   let h=`<p class="sub" style="margin:0">按「${T.n}」档次估算，每人大概要 <b>${money(per)}</b>${ppl>1?`，${ppl} 个人一共约 <b>${money(per*ppl)}</b>`:''}。</p>`;
   if(P0.bud){const pct=per/P0.bud*100;h+=`<div class="bbar${per>spend?' over':''}"><i style="width:${Math.min(100,pct)}%"></i></div><p class="why">${per>spend?`超出预算了：你的预算是每人 ${money(P0.bud)}，建议留 15% 买伴手礼和应急，能用的约 ${money(spend)}。可以换省钱档次、少玩一天，或者删掉要门票的点。`:`预算够用：每人预算 ${money(P0.bud)}，预留 15% 买伴手礼和应急后，每天大约可以花 ${money(cap)}。`}</p>`;}
   h+=`<table class="btab"><thead><tr><th>每人</th><th>交通</th><th>门票</th><th>吃饭</th><th>合计</th></tr></thead><tbody>${rows.map((c,i)=>{const t=c.tk+c.tr+c.food;return `<tr class="${cap&&t>cap?'over':''}"><td>第 ${i+1} 天</td><td>${money(c.tr)}</td><td>${money(c.tk)}</td><td>${money(c.food)}</td><td>${money(t)}</td></tr>`;}).join('')}${nights?`<tr><td>住宿 ${nights} 晚</td><td></td><td></td><td></td><td>${money(stayPP)}</td></tr>`:''}${leg?`<tr><td>城际交通（来回）</td><td>${money(leg)}</td><td></td><td></td><td>${money(leg)}</td></tr>`:''}</tbody></table>`;
-  if(N>1&&P0.stay)h+=`<p class="why"><b>住宿建议：</b>住在${STATION[city]}附近最方便，去每天的路线都好转车。${far>=0?`第 ${far+1} 天要去「${esc(P0.days[far].d)}」比较远，可以考虑前一晚住在那附近。`:''}订好以后把地址和确认号记在下面的备忘里。</p>`;
+  if(N>1&&P0.stay)h+=`<p class="why"><b>住宿建议：</b>住在${STATION[city]}附近最方便，去每天的路线都好转车。${far>=0?`第 ${far+1} 天要去「${esc(P0.days[far].d)}」比较远，可以考虑前一晚住在那附近。`:''}订好以后把地址和确认号记在「出行工具」里的备忘。</p>`;
   h+='<p class="mapnote">金额都是粗估：门票是大概价格，交通按公车、台铁估算，记得带学生证，很多景点有学生价。</p>';
   $('budgetBox').innerHTML=h;
 }
@@ -799,7 +800,7 @@ function renderToday(){
   if(idx>=0&&idx<P0.N){const d=P0.days[idx],w=P0.wx[idx];const firstT=d.s[0]?d.s[0].t:'';
     el.innerHTML=`<b>今天是第 ${idx+1} 天：${esc(d.n)}</b>${w?`天气 ${WXT(w.code)} ${w.min}–${w.max}°C，降雨概率 ${w.pp}%。`:''}出发前核对一下：第一站是「${esc(d.s[0]?d.s[0].name:'')}」${firstT?'，'+firstT+' 左右出门':''}，带好雨伞和悠游卡。累了就跳过弹性时间后面的点，${rainy(idx)?'今天会下雨，建议直接走雨天备案。':'按体力随时调整。'}${idx<P0.N-1?`<br><button class="mini" type="button" data-swap="${idx},${idx+1}">和明天对调</button>`:''}`;
     el.classList.remove('hide');}
-  else if(idx<0&&idx>=-3){el.innerHTML=`<b>还有 ${-idx} 天出发</b>记得看一下下面的出发前清单，订好住宿后把确认号写进备忘。`;el.classList.remove('hide');}
+  else if(idx<0&&idx>=-3){el.innerHTML=`<b>还有 ${-idx} 天出发</b>记得看一下「应急清单」里的出发前检查，订好住宿后把确认号写进备忘。`;el.classList.remove('hide');}
 }
 async function fetchWeather(){
   P0.wx=[];P0.wxNote='';const s0=P0.start;
