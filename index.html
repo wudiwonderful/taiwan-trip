@@ -437,12 +437,13 @@ const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?(+m[1])*60+(+m[2]):null;};
 const fmt=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const centroid=d=>{const p=d.s.filter(x=>x.ll);return p.length?[p.reduce((a,x)=>a+x.ll[0],0)/p.length,p.reduce((a,x)=>a+x.ll[1],0)/p.length]:CENTER[city];};
-function insertStop(d,stop){let best=d.s.length,bc=1e9;
+const isNight=n=>/夜市|夜景/.test(n);
+function insertStop(d,stop){if(isNight(stop.name)){d.s.push(stop);return;}let best=d.s.length,bc=1e9;
   for(let p=0;p<=d.s.length;p++){const prev=d.s.slice(0,p).reverse().find(x=>x.ll),next=d.s.slice(p).find(x=>x.ll);let c=0;
     if(prev)c+=km(prev.ll,stop.ll);if(next)c+=km(stop.ll,next.ll);if(prev&&next)c-=km(prev.ll,next.ll);if(c<bc){bc=c;best=p;}}
   d.s.splice(best,0,stop);}
 function retime(d,early){let cur=toMin(d.s[0]&&d.s[0].t);if(cur==null)cur=early?9*60:10*60+30;
-  d.s.forEach((x,i)=>{x.t=fmt(cur);const nx=d.s[i+1];const dur=x.mine?90:75;
+  d.s.forEach((x,i)=>{if(x.mine&&isNight(x.name)&&cur<18*60)cur=18*60;x.t=fmt(cur);const nx=d.s[i+1];const dur=x.mine?90:75;
     const tr=(x.ll&&nx&&nx.ll)?Math.max(10,Math.round(km(x.ll,nx.ll)*3.3/5)*5)+10:15;cur+=dur+(nx?tr:0);});
   if(cur>22*60)d.warn.push('这天排得比较满，可以删掉一两个点，或者把其中一个挪到别的天。');}
 function buildDays(sorted,N,early){
@@ -457,6 +458,7 @@ function buildDays(sorted,N,early){
     while(left.length){left.sort((a,b)=>km(pos,a.ll)-km(pos,b.ll));const w=left.shift();ord.push(w);pos=w.ll;}
     days[N-1]={n:'你的心愿日',why:'你点名想去的地方离推荐路线比较远，单独排一天更从容。',rain:'出发前查一下这些地方有没有室内的部分，下雨的话可以和晴天对调。',d:ord[0].name,
       s:ord.map(w=>({t:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g})),ins:true,warn:[],wish:true};
+    {const k=km(startPlace?[startPlace.lat,startPlace.lng]:CENTER[city],ord[0].ll);if(k>60)days[N-1].warn.push(`「${ord[0].name}」离你的出发地约 ${Math.round(k)} 公里，单程可能要 2 小时以上，建议当天早点出发，或者在附近住一晚。`);}
   }else near.push(...far);
   near.forEach(w=>{const {bi,bd}=nearest(w);const d=days[bi];insertStop(d,{t:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g});d.ins=true;
     if(bd>25)d.warn.push(`「${w.name}」离这天其他地方约 ${Math.round(bd)} 公里，记得多留交通时间。`);});
