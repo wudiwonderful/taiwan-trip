@@ -100,6 +100,11 @@ body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFan
 .route .btn{min-height:40px;padding:6px 14px;font-size:14px;margin-top:10px}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
 gmp-place-autocomplete{width:100%;color-scheme:light}
+.sug{margin-top:6px;border:1.5px solid var(--line,#d6deea);border-radius:14px;background:#fff;overflow:hidden}
+.sug button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px 14px;min-height:44px;font:inherit;color:#1a2233;cursor:pointer;border-top:1px solid #eef2f7}
+.sug button:first-child{border-top:0}
+.sug button:hover,.sug button:focus{background:#eef4ff}
+.sug small{display:block;color:#6b778a;font-size:13px}
 .hint2{color:var(--mute);font-size:13px;margin:6px 0 0}
 .tt{margin-top:10px;font-size:14px;font-weight:700;color:var(--sea)}
 .wishrow{display:flex;gap:8px}
@@ -181,8 +186,8 @@ select.inp{appearance:auto}
     </div>
     <label class="chk"><input type="checkbox" id="stayIn" checked> 需要订住宿（玩 2 天以上时算进预算）</label>
     <label class="lab" for="wishIn" style="margin-top:6px">有没有一定想去的地方？（选填）</label>
-    <div class="wishrow" id="wishRow"><input class="inp" id="wishIn" list="placeList" maxlength="30" placeholder="比如：九份、逢甲夜市" autocomplete="off"><button class="btn" id="wishAdd" type="button">添加</button></div>
-    <div id="wishAc" class="hide"></div>
+    <div class="wishrow" id="wishRow"><input class="inp" id="wishIn" maxlength="30" placeholder="比如：九份、逢甲夜市" autocomplete="off"><button class="btn" id="wishAdd" type="button">添加</button></div>
+    <div id="wishSug" class="sug hide"></div>
     <datalist id="placeList"></datalist>
     <div class="wishes" id="wishList"></div>
     <p class="hint2" id="wishHint">加进来的地方会被排进最顺路的那一天。</p>
@@ -445,17 +450,8 @@ async function setupAutocomplete(){
         renderOrigins();$('acHint').textContent=`已选出发地：${startPlace.name}。`;
       }catch(err){$('acHint').textContent='这个地点读取失败，可以换一个试试。';}
     });
-    const wpac=new PlaceAutocompleteElement({includedRegionCodes:['tw']});
-    wpac.id='wishAcEl';
-    $('wishAc').appendChild(wpac);$('wishAc').classList.remove('hide');$('wishRow').classList.add('hide');
-    $('wishHint').textContent='搜索想去的地方，从下拉列表里选，可以加好几个。加进来的地方会被排进最顺路的那一天。';
-    wpac.addEventListener('gmp-select',async({placePrediction})=>{
-      try{
-        const place=placePrediction.toPlace();
-        await place.fetchFields({fields:['displayName','location']});
-        addWish({name:place.displayName,ll:[place.location.lat(),place.location.lng()],g:true});
-      }catch(err){$('wishHint').textContent='这个地点读取失败，可以换一个试试。';}
-    });
+    placesLib=await google.maps.importLibrary('places');
+    $('wishHint').textContent='输入地名，从下面的列表里点一个就加进来了，可以加好几个。加进来的地方会被排进最顺路的那一天。';
   }catch(err){
     $('acWrap').classList.add('hide');$('startIn').classList.remove('hide');
     $('acHint').textContent='地址自动补全暂时用不了，直接手动输入出发地点也可以。';
@@ -492,12 +488,34 @@ renderDays();
 $('placeList').innerHTML=Object.keys(C).map(k=>`<option value="${k}"></option>`).join('');
 function renderWishes(){$('wishList').innerHTML=wishes.map((w,i)=>`<span>${esc(w.name)}<button type="button" data-rm="${i}" aria-label="删除${esc(w.name)}">×</button></span>`).join('');}
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function addWish(w){if(!w.name)return;if(wishes.some(x=>x.name===w.name))return;if(wishes.length>=8){$('wishHint').textContent='最多加 8 个地方。';return;}wishes.push(w);renderWishes();}
+function addWish(w){if(!w.name)return;if(wishes.some(x=>x.name===w.name)){$('wishHint').textContent=`「${w.name}」已经加过了。`;return;}if(wishes.length>=8){$('wishHint').textContent='最多加 8 个地方。';return;}wishes.push(w);renderWishes();}
 function addTypedWish(){const t=$('wishIn').value.trim();if(!t)return;
   const key=C[t]?t:Object.keys(C).find(k=>k.includes(t)||t.includes(k));
-  addWish(key?{name:key,ll:C[key],g:false}:{name:t,ll:null,g:false});$('wishIn').value='';}
-$('wishAdd').addEventListener('click',addTypedWish);
-$('wishIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTypedWish();}});
+  addWish(key?{name:key,ll:C[key],g:false}:{name:t,ll:null,g:false});$('wishIn').value='';showSug([]);}
+let placesLib=null,sugTok=0,sugItems=[],sess=null;
+function showSug(items){sugItems=items;const el=$('wishSug');if(!items.length){el.classList.add('hide');el.innerHTML='';return;}
+  el.innerHTML=items.map((it,i)=>`<button type="button" data-sg="${i}">${esc(it.main)}${it.sub?`<small>${esc(it.sub)}</small>`:''}</button>`).join('');el.classList.remove('hide');}
+async function updateSug(){const t=$('wishIn').value.trim(),tok=++sugTok;if(!t){showSug([]);return;}
+  const loc=Object.keys(C).filter(k=>k.includes(t)||t.includes(k)).slice(0,4).map(k=>({main:k,sub:'网站收录的地点',local:k}));
+  showSug(loc);if(!placesLib)return;
+  await new Promise(r=>setTimeout(r,250));if(tok!==sugTok)return;
+  try{if(!sess)sess=new placesLib.AutocompleteSessionToken();
+    const {suggestions}=await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:t,includedRegionCodes:['tw'],language:'zh-CN',sessionToken:sess});
+    if(tok!==sugTok)return;
+    const g=suggestions.filter(x=>x.placePrediction).slice(0,5).map(x=>{const p=x.placePrediction;return {main:(p.mainText&&p.mainText.text)||p.text.text,sub:(p.secondaryText&&p.secondaryText.text)||'',pred:p};});
+    showSug([...loc,...g.filter(x=>!loc.some(l=>l.main===x.main))]);
+  }catch(e){}}
+async function pickSug(i){const it=sugItems[i];if(!it)return;
+  if(it.local)addWish({name:it.local,ll:C[it.local],g:false});
+  else{try{const p=it.pred.toPlace();await p.fetchFields({fields:['displayName','location']});sess=null;addWish({name:p.displayName||it.main,ll:[p.location.lat(),p.location.lng()],g:true});}
+    catch(e){$('wishHint').textContent='这个地点读取失败，可以换一个试试。';return;}}
+  $('wishIn').value='';sugTok++;showSug([]);$('wishIn').focus();}
+$('wishIn').addEventListener('input',updateSug);
+$('wishSug').addEventListener('mousedown',e=>e.preventDefault());
+$('wishSug').addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(b)pickSug(+b.dataset.sg);});
+document.addEventListener('click',e=>{if(!e.target.closest('#wishRow,#wishSug'))showSug([]);});
+$('wishAdd').addEventListener('click',()=>{if(sugItems.length)pickSug(0);else addTypedWish();});
+$('wishIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(sugItems.length)pickSug(0);else addTypedWish();}});
 $('wishList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;wishes.splice(+b.dataset.rm,1);renderWishes();});
 const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?(+m[1])*60+(+m[2]):null;};
