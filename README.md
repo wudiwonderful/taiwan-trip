@@ -18,9 +18,13 @@
 - 地图：Leaflet 1.9.4 + OpenStreetMap 地图图块，免费，不用申请密钥。页面右下角必须保留 “© OpenStreetMap contributors” 的署名。流量变大以后要换成付费图块服务，OpenStreetMap 官方图块不适合大量使用。
 - 字体：Google Fonts（Noto Sans SC）。
 
+## Google 地图密钥（地址补全 + 路程时间）
+
+密钥放在 `config.js` 里。在 GitHub 上打开 config.js，点铅笔图标编辑，把密钥粘贴到单引号中间，点 “Commit changes”，Vercel 会自动更新。
+密钥一定要在 Google Cloud 控制台里限制成只有你的网址（比如 `taiwan-trip-delta.vercel.app/*`）能用。
+
 ## 之后可以加的
 
-- Google 地址补全 + 路程时间：需要 Google Cloud 账号和 API 密钥。密钥要限制成只有你的网址能用，并设好预算提醒。
 - TDX 公共交通数据（台铁、公车、YouBike）：需要注册 TDX 会员并拿到 Client Id / Client Secret。Secret 不能写在 index.html 里，要放在 Vercel 的环境变量里，通过 `api/` 文件夹里的后端函数调用。
 
 ## 注意
