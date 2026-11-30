@@ -514,7 +514,7 @@ let mealSeed=0;
 const isFood=x=>FOODRE.test(x.name+(x.note||''));
 function schedule(d,early){
   const src=d.s.filter(x=>!x.auto);const f0=toMin(src[0]&&src[0].t0);
-  let cur=f0!=null?f0:(early?9*60:10*60+30);const out=[];let lunch=false,dinner=false,buffer=false;const foods=FOOD[city]||['当地小吃'];
+  let cur=f0!=null?f0:(early?9*60:10*60+30);const out=[];let lunch=src.filter(isFood).length>=2,dinner=false,buffer=false;const foods=FOOD[city]||['当地小吃'];
   const meal=(label,t)=>({t:fmt(t),name:label,note:`推荐吃${foods[mealSeed++%foods.length]}，在附近找一家就好`,ll:null,auto:true,meal:true});
   src.forEach((x,i)=>{
     if(!lunch&&cur>=11*60+30&&cur<=14*60){if(isFood(x))lunch=true;else{out.push(meal('午餐',cur));cur+=60;lunch=true;}}
@@ -528,7 +528,7 @@ function schedule(d,early){
     if(nx){const tr=(x.ll&&nx.ll)?Math.max(10,Math.round(km(x.ll,nx.ll)*3.3/5)*5)+10:15;cur+=dur+tr+15;}else cur+=dur;
   });
   if(!lunch&&cur<=14*60){const t=Math.max(cur,11*60+30);out.push(meal('午餐',t));cur=t+60;}
-  if(!dinner){const t=Math.max(cur,18*60);out.push(meal('晚餐',t));cur=t+60;}
+  if(!dinner){const t=Math.max(cur,18*60);if(t-cur>=180)out.push({t:fmt(cur),name:'自由时间',note:'这段没有排行程，可以回住处休息，或者自己在附近逛逛',ll:null,auto:true,buf:true});out.push(meal('晚餐',t));cur=t+60;}
   d.s=out;d.end=cur;d.late=cur>22*60;
 }
 function buildDays(sorted,N,early){
@@ -587,6 +587,8 @@ const dayDate=i=>{if(!P0||!P0.start)return null;const d=new Date(P0.start+'T00:0
 const dLabel=i=>{const d=dayDate(i);return d?`${d.getMonth()+1}/${d.getDate()} 周${WEEK[d.getDay()]}`:'';};
 const WXT=c=>c===0?'晴':c<=2?'晴时多云':c===3?'阴':c<=48?'有雾':c<=57?'毛毛雨':c<=67?'雨':c<=77?'雪':c<=82?'阵雨':c>=95?'雷雨':'多云';
 const rainy=i=>{const w=P0&&P0.wx[i];return !!w&&(w.pp>=60||(w.code>=61&&w.code<=67)||(w.code>=80&&w.code<=82)||w.code>=95);};
+const OPEN={'花园夜市':[4,6,0]};
+const openWarn=i=>{const dt=dayDate(i);if(!dt)return '';const D=P0.days;let h='';D[i].s.forEach(x=>{const ok=OPEN[x.name];if(!ok||ok.includes(dt.getDay()))return;const j=D.findIndex((_,k)=>k!==i&&dayDate(k)&&ok.includes(dayDate(k).getDay()));h+=`<p class="warn">「${esc(x.name)}」只在${ok.map(w=>'周'+WEEK[w]).join('、')}开，这天是周${WEEK[dt.getDay()]}。${j>=0?`<button class="mini" type="button" data-swap="${i},${j}">和第 ${j+1} 天对调</button>`:'建议换一天去。'}</p>`;});return h;};
 const money=n=>'NT$'+Math.round(n).toLocaleString('en-US');
 function dayCost(d){let tk=0,tr=0;d.s.forEach(x=>{if(TICKET[x.name])tk+=TICKET[x.name];});
   const pts=d.s.filter(x=>x.ll);for(let k=1;k<pts.length;k++){const dk=km(pts[k-1].ll,pts[k].ll);tr+=dk>30?Math.round(dk*2.5):30;}
@@ -600,7 +602,7 @@ function renderPlan(){
     return `<article class="route"><div class="dayhead"><h4><span class="dot" style="background:${COL[i]}"></span>第 ${i+1} 天${dLabel(i)?' · '+dLabel(i):''} · ${esc(r.n)}</h4><span class="wx">${w?`${WXT(w.code)} ${w.min}–${w.max}°C · 降雨 ${w.pp}%`:''}</span></div>
     <p class="why">${esc(r.why)}${r.ins&&!r.wish?' 加入你想去的地方后，时间重新估算过。':''}</p>
     ${has('J')?`<ul class="stops">${r.s.map(x=>`<li class="${x.mine?'mine':''}${x.meal?' meal':''}${x.buf?' buf':''}"><time>${x.t}</time><span><b>${esc(x.name)}</b>${tag(x)}　${esc(x.note)}</span></li>`).join('')}</ul>`:`<div class="chips">${r.s.map(x=>`<span class="${x.mine?'mine':''}${x.meal||x.buf?' meal':''}" title="${esc(x.note)}">${esc(x.name)}</span>`).join('')}</div><p class="why" style="margin-top:8px">不用按顺序，看心情挑着去，中间记得留点空。</p>`}
-    ${r.warn.map(t=>`<p class="warn">${esc(t)}</p>`).join('')}${r.late?'<p class="warn">这天排得比较满，可以删掉一两个点，或者挪到别的天。</p>':''}${gnote(r)}
+    ${openWarn(i)}${r.warn.map(t=>`<p class="warn">${esc(t)}</p>`).join('')}${r.late?'<p class="warn">这天排得比较满，可以删掉一两个点，或者挪到别的天。</p>':''}${gnote(r)}
     <div class="tt" id="tt-${i}"></div>
     <div class="rain${wet?' wet':''}">${wet?`这天预报会下雨（降雨概率 ${w.pp}%），建议改走雨天备案：`:'下雨的话：'}${esc(r.rain)}${dj>=0?`<br><button class="mini" type="button" data-swap="${i},${dj}">和第 ${dj+1} 天（${WXT(P0.wx[dj].code)}）对调</button>`:''}</div>
     <button class="btn ghost" type="button" data-focus="${i}">在地图上看这天</button>${i>0?`<button class="mini" type="button" data-swap="${i},${i-1}">和前一天对调</button>`:''}</article>`;}).join('');
