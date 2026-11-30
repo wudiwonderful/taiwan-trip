@@ -232,7 +232,30 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .bbar i,.m .bar i{border-radius:2px}
 @media(prefers-reduced-motion:reduce){.stamp:not(.hide){animation:none}.btn{transition:none}}
 @media(max-width:600px){.t-no{right:20px;bottom:16px;font-size:11px}.ticket.done .t-meta{padding-right:0;padding-bottom:16px}}
-@media print{.route{border-top:2px solid #999}body{background-image:none}}
+@media print{.route{border-top:2px solid #999}body{background-image:none}#s-result .pane{display:block!important}.tabs{display:none!important}}
+.stepper{list-style:none;display:flex;margin:0 0 22px;padding:0}
+.stepper li{flex:1;position:relative}
+.stepper li::before{content:"";position:absolute;top:10px;left:-50%;right:50%;height:3px;background:var(--line)}
+.stepper li:first-child::before{display:none}
+.stepper li.past::before,.stepper li.now::before{background:var(--sea)}
+.stepper button{position:relative;z-index:1;width:100%;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;font:inherit;color:var(--mute);cursor:pointer}
+.stepper i{width:23px;height:23px;border-radius:50%;border:3px solid var(--line);background:var(--field);box-sizing:border-box}
+.stepper .past i{border-color:var(--sea);background:var(--sea)}
+.stepper .now i{border-color:var(--sea);box-shadow:0 0 0 4px color-mix(in srgb,var(--sea) 22%,transparent)}
+.stepper span{font-size:12px;font-weight:700;line-height:1.3;text-align:center}
+.stepper .now span{color:var(--sea)}
+.stepper button:focus-visible{outline:3px solid var(--orange);outline-offset:2px;border-radius:6px}
+.stepnav{justify-content:space-between;margin-top:26px;border-top:2px dashed var(--line);padding-top:18px}
+.stepnav #stepNext{margin-left:auto}
+.step h2{margin-top:0}
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;margin:0 0 14px;background:var(--bg);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:inherit;font-weight:700;font-size:15px;letter-spacing:.04em;min-height:44px;padding:6px 15px;border-radius:6px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--sea);border-color:var(--sea);color:#fff;box-shadow:0 3px 0 var(--orange)}
+.tabs button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.pane>h3:first-child{margin-top:4px}
+.pane>.swap:first-child{margin-top:0}
+@media(max-width:600px){.stepper span{display:none}.stepper .now span{display:block;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -246,6 +269,8 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 <section>
   <div class="panel" id="s-start">
     <button class="btn ghost hide resume" id="resume" type="button"></button>
+    <ol class="stepper" id="stepper" aria-label="填写进度"></ol>
+    <div class="step" data-step="1">
     <h2>从哪里出发，去哪里玩？</h2>
     <p class="sub">出发地和目的地可以不一样，比如从台中出发去台北玩。</p>
     <span class="lab">从哪里出发</span>
@@ -257,27 +282,44 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
     <p class="hint2" id="acHint"></p>
     <span class="lab" style="margin-top:18px">去哪里玩</span>
     <div class="cities" id="cities"></div>
-    <span class="lab" style="margin-top:6px">玩几天？</span>
+    </div>
+    <div class="step hide" data-step="2">
+    <h2>什么时候去，几个人？</h2>
+    <p class="sub">出发日期在 16 天以内的话，会顺便帮你看天气。</p>
+    <span class="lab">玩几天？</span>
     <div class="cities" id="dayPick"></div>
     <div class="grid2">
       <label class="fld" for="dateIn">出发日期<input class="inp" type="date" id="dateIn"></label>
       <label class="fld" for="pplIn">几个人<select class="inp" id="pplIn"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+    </div>
+    </div>
+    <div class="step hide" data-step="3">
+    <h2>预算和住宿</h2>
+    <p class="sub">都可以不填，会按「普通」档次帮你估。</p>
+    <div class="grid2">
       <label class="fld" for="budIn">每人预算（台币，选填）<input class="inp" type="number" id="budIn" min="0" step="500" inputmode="numeric" placeholder="比如 6000"></label>
       <label class="fld" for="tierIn">消费档次<select class="inp" id="tierIn"><option value="save">省钱：青旅、小吃</option><option value="mid" selected>普通</option><option value="rich">宽松：饭店、餐厅</option></select></label>
     </div>
     <label class="chk"><input type="checkbox" id="stayIn" checked> 需要订住宿（玩 2 天以上时算进预算）</label>
-    <label class="lab" for="wishIn" style="margin-top:6px">有没有一定想去的地方？（选填）</label>
-    <div class="wishrow" id="wishRow"><input class="inp" id="wishIn" maxlength="30" placeholder="比如：九份、逢甲夜市" autocomplete="off"><button class="btn" id="wishAdd" type="button">添加</button></div>
+    </div>
+    <div class="step hide" data-step="4">
+    <h2>有没有一定想去的地方？</h2>
+    <p class="sub">选填。加进来的地方会被排进最顺路的那一天。</p>
+    <div class="wishrow" id="wishRow"><input class="inp" id="wishIn" maxlength="30" placeholder="比如：九份、逢甲夜市" autocomplete="off" aria-label="想去的地方"><button class="btn" id="wishAdd" type="button">添加</button></div>
     <div id="wishSug" class="sug hide"></div>
     <datalist id="placeList"></datalist>
     <div class="wishes" id="wishList"></div>
-    <p class="hint2" id="wishHint">输入地名，从下面的列表里点一个就加进来了，可以加好几个。加进来的地方会被排进最顺路的那一天。</p>
-    <h2 style="margin-top:28px">你知道自己的 MBTI 吗？</h2>
+    <p class="hint2" id="wishHint">输入地名，从下面的列表里点一个就加进来了，可以加好几个。</p>
+    </div>
+    <div class="step hide" data-step="5">
+    <h2>你知道自己的 MBTI 吗？</h2>
     <p class="sub">知道就直接选，不知道也没关系，回答 12 个旅行小问题就能测出来。</p>
     <div class="choices">
       <button class="big" id="goPick" type="button"><b>知道，直接选</b><span>四个字母点一下，十秒出结果</span></button>
       <button class="big" id="goQuiz" type="button"><b>不知道，帮我测</b><span>12 道题，都是旅行里会遇到的情境</span></button>
     </div>
+    </div>
+    <div class="row stepnav"><button class="btn ghost" id="stepPrev" type="button">← 上一站</button><button class="btn" id="stepNext" type="button">下一站 →</button></div>
   </div>
 
   <div class="panel hide" id="s-pick">
@@ -297,12 +339,18 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 
   <div class="res hide" id="s-result">
     <div class="today hide" id="today"></div>
+    <nav class="tabs" id="rTabs" aria-label="攻略内容">
+      <button type="button" data-tab="plan" aria-selected="true">行程路线</button><button type="button" data-tab="me" aria-selected="false">人格分析</button><button type="button" data-tab="money" aria-selected="false">预算住宿</button><button type="button" data-tab="tools" aria-selected="false">出行工具</button><button type="button" data-tab="sos" aria-selected="false">应急清单</button><button type="button" data-tab="rest" aria-selected="false">回血避雷</button>
+    </nav>
+    <div class="pane hide" data-pane="me">
     <div class="panel">
       <h2 id="rTitle"></h2>
       <p class="sub" id="rSub"></p>
       <div class="meters" id="meters"></div>
       <div class="summary" id="summary"></div>
     </div>
+    </div>
+    <div class="pane" data-pane="plan">
     <div class="swap"><span>换个目的地：</span><div class="cities" id="cities2"></div></div>
     <h3 id="routeTitle">为你挑的三条路线</h3>
     <div class="mapbox" id="map"></div>
@@ -311,8 +359,12 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
     <div id="routes"></div>
     <div class="box hide" id="unplaced"></div>
     <p class="mapnote" id="wxNote">天气数据来自 Open-Meteo，仅供参考。</p>
+    </div>
+    <div class="pane hide" data-pane="money">
     <h3>预算和住宿</h3>
     <div class="panel" id="budgetBox"></div>
+    </div>
+    <div class="pane hide" data-pane="tools">
     <h3>出行工具</h3>
     <div class="box">
       <label class="lab" for="memo">我的预订备忘</label>
@@ -320,6 +372,8 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
       <div class="row noprint"><button class="btn" id="exText" type="button">复制行程文字</button><button class="btn ghost" id="exCsv" type="button">下载表格（Excel 可打开）</button><button class="btn ghost" id="exPrint" type="button">打印 / 存成 PDF</button></div>
       <div class="toast" id="exToast" role="status"></div>
     </div>
+    </div>
+    <div class="pane hide" data-pane="sos">
     <h3>应急卡和出发前清单</h3>
     <div class="two">
       <div class="box" id="sosBox"><b>台湾紧急电话</b><ul class="sos">
@@ -330,10 +384,13 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
       </ul><p class="mapnote">号码出发前请再上官方网站确认一次。学校国际处、住宿的电话可以写进上面的备忘。</p></div>
       <div class="box"><b>出发前检查</b><ul class="pack" id="pack"></ul></div>
     </div>
+    </div>
+    <div class="pane hide" data-pane="rest">
     <h3 id="restTitle"></h3>
     <div class="two">
       <div class="box"><b id="restHead"></b><ul id="restList"></ul></div>
       <div class="box"><b>你的避雷清单</b><ul id="avoidList"></ul></div>
+    </div>
     </div>
     <div class="row"><button class="btn" id="again" type="button">换个类型看看</button><button class="btn ghost" id="copyBtn" type="button">复制分享文字</button></div>
     <div class="toast" id="toast" role="status"></div>
@@ -777,6 +834,20 @@ $('exCsv').addEventListener('click',()=>{const q=v=>'"'+String(v).replace(/"/g,'
   P0.days.forEach((d,i)=>d.s.forEach(x=>rows.push([dLabel(i),i+1,x.t,x.name,x.note,x.meal?'吃饭':x.buf?'弹性时间':x.mine?'你想去':'景点'])));
   const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`台湾行程-${city}-${P0.N}天.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);$('exToast').textContent='已下载，用 Excel 或 Google 表格打开';});
 $('exPrint').addEventListener('click',()=>window.print());
+function goTab(t){document.querySelectorAll('#s-result .pane').forEach(p=>p.classList.toggle('hide',p.dataset.pane!==t));
+  document.querySelectorAll('#rTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));
+  if(t==='plan'&&map)setTimeout(()=>map.invalidateSize(),30);}
+$('rTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;goTab(b.dataset.tab);
+  const y=$('rTabs').getBoundingClientRect().top;if(y<0)$('rTabs').scrollIntoView({block:'start'});});
+const STEPN=['出发和目的地','日期和人数','预算和住宿','想去的地方','选 MBTI'];let step=1;
+function goStep(n){step=Math.max(1,Math.min(STEPN.length,n));
+  document.querySelectorAll('#s-start .step').forEach(el=>el.classList.toggle('hide',+el.dataset.step!==step));
+  $('stepper').innerHTML=STEPN.map((t,i)=>`<li class="${i+1<step?'past':i+1===step?'now':''}"><button type="button" data-go="${i+1}"${i+1===step?' aria-current="step"':''}><i></i><span>${t}</span></button></li>`).join('');
+  $('stepPrev').classList.toggle('hide',step===1);$('stepNext').classList.toggle('hide',step===STEPN.length);}
+$('stepper').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)goStep(+b.dataset.go);});
+$('stepPrev').addEventListener('click',()=>goStep(step-1));
+$('stepNext').addEventListener('click',()=>{goStep(step+1);$('s-start').scrollIntoView({block:'start',behavior:'smooth'});});
+goStep(1);
 {const d=new Date();d.setDate(d.getDate()+1);if(!$('dateIn').value)$('dateIn').value=ymd(d);}
 let saved=null;try{saved=JSON.parse(localStorage.getItem('twTripPlan')||'null');}catch(e){}
 if(saved&&saved.t&&P[saved.t]){$('resume').textContent=`继续上次的行程：${saved.city} · ${saved.nDays} 天${saved.date?' · '+saved.date.slice(5).replace('-','/')+' 出发':''} · ${saved.t}`;$('resume').classList.remove('hide');}
@@ -810,7 +881,7 @@ function result(t,restore){
   $('shareImg').classList.add('hide');$('imgHint').textContent='';$('toast').textContent='';
   try{localStorage.setItem('twTripType',t);localStorage.setItem('twTripCity',city)}catch(e){}
   saveState();
-  show('s-result');
+  goTab('plan');show('s-result');
   drawMap(top);
   fillTravelTimes(top);
   fetchWeather();
