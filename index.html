@@ -173,6 +173,7 @@ select.inp{appearance:auto}
     <label class="lab" for="startIn">具体出发地点（选填）</label>
     <input class="inp" id="startIn" maxlength="40" placeholder="比如：台北车站附近的青旅" autocomplete="off">
     <div id="acWrap" class="hide"></div>
+    <div id="startSug" class="sug hide"></div>
     <p class="hint2" id="acHint"></p>
     <span class="lab" style="margin-top:18px">去哪里玩</span>
     <div class="cities" id="cities"></div>
@@ -190,7 +191,7 @@ select.inp{appearance:auto}
     <div id="wishSug" class="sug hide"></div>
     <datalist id="placeList"></datalist>
     <div class="wishes" id="wishList"></div>
-    <p class="hint2" id="wishHint">加进来的地方会被排进最顺路的那一天。</p>
+    <p class="hint2" id="wishHint">输入地名，从下面的列表里点一个就加进来了，可以加好几个。加进来的地方会被排进最顺路的那一天。</p>
     <h2 style="margin-top:28px">你知道自己的 MBTI 吗？</h2>
     <p class="sub">知道就直接选，不知道也没关系，回答 12 个旅行小问题就能测出来。</p>
     <div class="choices">
@@ -432,30 +433,7 @@ function loadGoogle(){
 }
 async function setupAutocomplete(){
   if(!KEY)return;
-  try{
-    loadGoogle();
-    const {PlaceAutocompleteElement}=await google.maps.importLibrary('places');
-    const pac=new PlaceAutocompleteElement({includedRegionCodes:['tw']});
-    pac.id='placeAc';
-    $('acWrap').appendChild(pac);$('acWrap').classList.remove('hide');$('startIn').classList.add('hide');
-    $('acHint').textContent='输入地址或地点名称，从下拉列表里选一个，城市会自动帮你选好。';
-    pac.addEventListener('gmp-select',async({placePrediction})=>{
-      try{
-        const place=placePrediction.toPlace();
-        await place.fetchFields({fields:['displayName','formattedAddress','location']});
-        const la=place.location.lat(),ln=place.location.lng();
-        startPlace={name:place.displayName||place.formattedAddress,lat:la,lng:ln};
-        $('startIn').value=startPlace.name;
-        originCity=nearestCity(la,ln);try{localStorage.setItem('twTripOrigin',originCity)}catch(x){}
-        renderOrigins();$('acHint').textContent=`已选出发地：${startPlace.name}。`;
-      }catch(err){$('acHint').textContent='这个地点读取失败，可以换一个试试。';}
-    });
-    placesLib=await google.maps.importLibrary('places');
-    $('wishHint').textContent='输入地名，从下面的列表里点一个就加进来了，可以加好几个。加进来的地方会被排进最顺路的那一天。';
-  }catch(err){
-    $('acWrap').classList.add('hide');$('startIn').classList.remove('hide');
-    $('acHint').textContent='地址自动补全暂时用不了，直接手动输入出发地点也可以。';
-  }
+  try{loadGoogle();placesLib=await google.maps.importLibrary('places');}catch(err){}
 }
 async function travelTime(from,to){
   const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':KEY,'X-Goog-FieldMask':'routes.duration,routes.distanceMeters'},
@@ -491,31 +469,44 @@ function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function addWish(w){if(!w.name)return;if(wishes.some(x=>x.name===w.name)){$('wishHint').textContent=`「${w.name}」已经加过了。`;return;}if(wishes.length>=8){$('wishHint').textContent='最多加 8 个地方。';return;}wishes.push(w);renderWishes();}
 function addTypedWish(){const t=$('wishIn').value.trim();if(!t)return;
   const key=C[t]?t:Object.keys(C).find(k=>k.includes(t)||t.includes(k));
-  addWish(key?{name:key,ll:C[key],g:false}:{name:t,ll:null,g:false});$('wishIn').value='';showSug([]);}
-let placesLib=null,sugTok=0,sugItems=[],sess=null;
-function showSug(items){sugItems=items;const el=$('wishSug');if(!items.length){el.classList.add('hide');el.innerHTML='';return;}
-  el.innerHTML=items.map((it,i)=>`<button type="button" data-sg="${i}">${esc(it.main)}${it.sub?`<small>${esc(it.sub)}</small>`:''}</button>`).join('');el.classList.remove('hide');}
-async function updateSug(){const t=$('wishIn').value.trim(),tok=++sugTok;if(!t){showSug([]);return;}
-  const loc=Object.keys(C).filter(k=>k.includes(t)||t.includes(k)).slice(0,4).map(k=>({main:k,sub:'网站收录的地点',local:k}));
-  showSug(loc);if(!placesLib)return;
-  await new Promise(r=>setTimeout(r,250));if(tok!==sugTok)return;
-  try{if(!sess)sess=new placesLib.AutocompleteSessionToken();
+  addWish(key?{name:key,ll:C[key],g:false}:{name:t,ll:null,g:false});$('wishIn').value='';showSug();}
+let placesLib=null,sess=null,gDown=false;
+async function searchPlaces(t){
+  if(placesLib&&!gDown){try{if(!sess)sess=new placesLib.AutocompleteSessionToken();
     const {suggestions}=await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions({input:t,includedRegionCodes:['tw'],language:'zh-CN',sessionToken:sess});
-    if(tok!==sugTok)return;
-    const g=suggestions.filter(x=>x.placePrediction).slice(0,5).map(x=>{const p=x.placePrediction;return {main:(p.mainText&&p.mainText.text)||p.text.text,sub:(p.secondaryText&&p.secondaryText.text)||'',pred:p};});
-    showSug([...loc,...g.filter(x=>!loc.some(l=>l.main===x.main))]);
-  }catch(e){}}
-async function pickSug(i){const it=sugItems[i];if(!it)return;
-  if(it.local)addWish({name:it.local,ll:C[it.local],g:false});
-  else{try{const p=it.pred.toPlace();await p.fetchFields({fields:['displayName','location']});sess=null;addWish({name:p.displayName||it.main,ll:[p.location.lat(),p.location.lng()],g:true});}
-    catch(e){$('wishHint').textContent='这个地点读取失败，可以换一个试试。';return;}}
-  $('wishIn').value='';sugTok++;showSug([]);$('wishIn').focus();}
-$('wishIn').addEventListener('input',updateSug);
-$('wishSug').addEventListener('mousedown',e=>e.preventDefault());
-$('wishSug').addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(b)pickSug(+b.dataset.sg);});
-document.addEventListener('click',e=>{if(!e.target.closest('#wishRow,#wishSug'))showSug([]);});
-$('wishAdd').addEventListener('click',()=>{if(sugItems.length)pickSug(0);else addTypedWish();});
-$('wishIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(sugItems.length)pickSug(0);else addTypedWish();}});
+    return suggestions.filter(x=>x.placePrediction).slice(0,5).map(x=>{const p=x.placePrediction;return {main:(p.mainText&&p.mainText.text)||p.text.text,sub:(p.secondaryText&&p.secondaryText.text)||'',pred:p};});
+  }catch(e){gDown=true;}}
+  try{const j=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(t)+'&limit=8&bbox=119.3,21.8,122.1,25.4').then(r=>r.json());
+    return j.features.filter(f=>f.properties&&f.properties.name).map(f=>{const p=f.properties;return {main:p.name,sub:[...new Set([p.city||p.county,p.state].filter(Boolean))].join(' · '),ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]]};})
+      .filter((x,i,a)=>a.findIndex(y=>y.main===x.main)===i).slice(0,5);
+  }catch(e){return [];}}
+async function resolvePlace(it){
+  if(it.local)return {name:it.local,ll:C[it.local],g:false};
+  if(it.ll)return {name:it.main,ll:it.ll,g:false};
+  const p=it.pred.toPlace();await p.fetchFields({fields:['displayName','location']});sess=null;
+  return {name:p.displayName||it.main,ll:[p.location.lat(),p.location.lng()],g:true};}
+function attachSug(inId,boxId,onPick,onNone,onFail){
+  const inp=$(inId),box=$(boxId);let items=[],tok=0;
+  const show=a=>{items=a;if(!a.length){box.classList.add('hide');box.innerHTML='';return;}
+    box.innerHTML=a.map((it,i)=>`<button type="button" data-sg="${i}">${esc(it.main)}${it.sub?`<small>${esc(it.sub)}</small>`:''}</button>`).join('');box.classList.remove('hide');};
+  inp.addEventListener('input',async()=>{const t=inp.value.trim(),k=++tok;if(!t){show([]);return;}
+    const loc=Object.keys(C).filter(x=>x.includes(t)||t.includes(x)).slice(0,4).map(x=>({main:x,sub:'网站收录的地点',local:x}));
+    show(loc);await new Promise(r=>setTimeout(r,350));if(k!==tok)return;
+    const g=await searchPlaces(t);if(k!==tok)return;
+    show([...loc,...g.filter(x=>!loc.some(l=>l.main===x.main))]);});
+  async function pick(i){const it=items[i];if(!it)return;tok++;show([]);
+    try{onPick(await resolvePlace(it));}catch(e){onFail();}}
+  box.addEventListener('mousedown',e=>e.preventDefault());
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(b)pick(+b.dataset.sg);});
+  document.addEventListener('click',e=>{if(!box.contains(e.target)&&e.target!==inp)show([]);});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();items.length?pick(0):onNone();}});
+  return {go:()=>items.length?pick(0):onNone(),clear:()=>{tok++;show([]);}};}
+function showSug(){try{wishCtl.clear();}catch(e){}}
+const wishCtl=attachSug('wishIn','wishSug',w=>{addWish(w);$('wishIn').value='';$('wishIn').focus();},addTypedWish,()=>{$('wishHint').textContent='这个地点读取失败，可以换一个试试。';});
+$('wishAdd').addEventListener('click',()=>wishCtl.go());
+attachSug('startIn','startSug',w=>{startPlace={name:w.name,lat:w.ll[0],lng:w.ll[1]};$('startIn').value=w.name;
+  originCity=nearestCity(w.ll[0],w.ll[1]);try{localStorage.setItem('twTripOrigin',originCity)}catch(x){}
+  renderOrigins();$('acHint').textContent=`已选出发地：${w.name}，出发城市已自动选成${originCity}。`;},()=>{},()=>{$('acHint').textContent='这个地点读取失败，可以换一个试试。';});
 $('wishList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;wishes.splice(+b.dataset.rm,1);renderWishes();});
 const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?(+m[1])*60+(+m[2]):null;};
