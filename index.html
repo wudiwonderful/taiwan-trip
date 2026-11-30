@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台湾旅行人格车票</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: playful but useful, like a friend who has lived here
+   IDEA an old Taiwan Railway cardboard ticket (名片式车票): your personality is the destination
+   PICTURE the ticket itself, large, filling in as you choose; at the end it carries your type
+   COLOUR white ground, Pacific blue band, ticket peach card, vermilion stamp accent
+   TYPE Noto Sans SC 900 for titles and the ticket, 400/500 for text
+   LAYOUT laptop: blue band title, then panel left + ticket right; phone: title, ticket, panel */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1622);--ink:light-dark(#14202e,#eef3f8);--mute:light-dark(#566577,#9fb0c4);--sea:light-dark(#1257c7,#3d7fe6);--seaInk:#ffffff;--card:light-dark(#ffe2cf,#3b2a21);--cardInk:light-dark(#3b2216,#ffe8d8);--red:light-dark(#e2412a,#ff6a52);--soft:light-dark(#eef4fc,#162234);--line:light-dark(#d6dfeb,#2a3a50)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.head{background:var(--sea);color:var(--seaInk)}
+.head h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:900;margin:0 0 8px;text-wrap:balance}
+.head p{margin:0;max-width:40em;opacity:.92}
+.wrap{max-width:1240px;margin:0 auto}
+.main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.panel{background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px)}
+.panel h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:900}
+.panel .sub{color:var(--mute);margin:0 0 20px}
+.btn{font:inherit;font-weight:700;min-height:48px;padding:10px 20px;border-radius:12px;border:2px solid var(--sea);background:var(--sea);color:#fff;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sea)}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible,.opt:focus-visible,.seg button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.big{display:block;text-align:left;font:inherit;padding:18px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:120px}
+.big b{display:block;font-size:20px;margin-bottom:4px}
+.big span{color:var(--mute);font-size:15px}
+.big:hover{border-color:var(--sea)}
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:14px}
+.seg button{font:inherit;text-align:left;padding:10px 14px;min-height:64px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button b{font-size:18px;margin-right:6px}
+.seg button small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+.seg button[aria-pressed=true]{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--bg))}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.prog{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin-bottom:16px}
+.prog i{display:block;height:100%;background:var(--sea);transition:width .3s}
+.qn{color:var(--mute);font-size:14px}
+.q{font-size:22px;font-weight:700;line-height:1.35;margin:4px 0 16px}
+.opt{display:block;width:100%;text-align:left;font:inherit;padding:14px 16px;min-height:56px;margin-bottom:10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opt:hover{border-color:var(--sea)}
+.hide{display:none!important}
+.ticket{position:relative;background:var(--card);color:var(--cardInk);border-radius:14px;padding:22px 26px 20px;box-shadow:0 2px 0 color-mix(in srgb,var(--cardInk) 25%,transparent);-webkit-mask:radial-gradient(circle 10px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 10px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat}
+.t-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;opacity:.8}
+.t-route{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:14px 0 6px;font-weight:900;font-size:clamp(22px,3.4vw,30px);line-height:1.1}
+.t-route .ar{color:var(--red);flex:none}
+.t-type{font-size:clamp(56px,9vw,88px);font-weight:900;line-height:1;letter-spacing:.04em;margin:8px 0 2px}
+.t-name{font-size:22px;font-weight:900}
+.t-tag{font-size:15px;opacity:.85;margin-top:2px}
+.t-cut{border-top:2px dashed color-mix(in srgb,var(--cardInk) 35%,transparent);margin:16px -26px 12px}
+.t-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;font-size:13px;font-weight:500}
+.stamp{position:absolute;right:20px;top:46px;width:78px;height:78px;border:3px solid var(--red);color:var(--red);border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:900;font-size:14px;line-height:1.2;transform:rotate(-14deg);opacity:.9}
+.side{position:sticky;top:16px}
+.side .hint{color:var(--mute);font-size:14px;margin-top:10px}
+#shareImg{width:100%;border-radius:12px;margin-top:12px;border:1px solid var(--line)}
+.res h3{font-size:22px;margin:28px 0 10px;font-weight:900}
+.meters{display:grid;gap:10px}
+.m{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.m .bar{height:12px;border-radius:12px;background:var(--line);overflow:hidden}
+.m .bar i{display:block;height:100%;background:var(--sea)}
+.m em{font-style:normal;color:var(--mute);white-space:nowrap;font-size:14px}
+.summary{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px}
+.route{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.route h4{margin:0;font-size:19px}
+.route .why{color:var(--mute);font-size:14px;margin:2px 0 10px}
+.stops{list-style:none;margin:0;padding:0}
+.stops li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.stops li:first-child{border-top:0}
+.stops time{font-weight:700;color:var(--sea);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px}
+.rain{margin-top:10px;font-size:14px;background:var(--soft);border-radius:10px;padding:8px 12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.two ul{margin:0;padding-left:1.2em}
+.two li{margin-bottom:6px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.box b{display:block;margin-bottom:6px}
+.note{color:var(--mute);font-size:13px;margin-top:20px}
+.cities{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.cities button{font:inherit;font-weight:700;min-height:44px;padding:6px 18px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.cities button[aria-pressed=true]{border-color:var(--sea);background:var(--sea);color:#fff}
+.cities button:focus-visible,.inp:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.lab{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.inp{width:100%;font:inherit;font-size:16px;min-height:48px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.swap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:24px}
+.swap .cities{margin:0}
+.mapbox{height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:6px;background:var(--soft);z-index:0}
+.mapnote{color:var(--mute);font-size:13px;margin:0 0 16px}
+.route .btn{min-height:40px;padding:6px 14px;font-size:14px;margin-top:10px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.toast{min-height:1.4em;color:var(--sea);font-size:14px;margin-top:8px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
+@media(max-width:600px){.choices,.two{grid-template-columns:minmax(0,1fr)}.big{min-height:0}.seg button small{display:none}.seg button{min-height:52px}.stamp{width:64px;height:64px;font-size:12px;top:40px}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band head"><div class="wrap">
+<h1>你的台湾旅行人格车票</h1>
+<p>选好出发城市，再用 MBTI 算出你适合的旅行节奏，给你配几条学生预算也走得起的路线。</p>
+</div></header>
+
+<main class="band"><div class="wrap main">
+<section>
+  <div class="panel" id="s-start">
+    <h2>你从哪里出发？</h2>
+    <p class="sub">先选城市，路线会按这个城市来推荐。</p>
+    <div class="cities" id="cities"></div>
+    <label class="lab" for="startIn">具体出发地点（选填）</label>
+    <input class="inp" id="startIn" maxlength="20" placeholder="比如：台北车站附近的青旅" autocomplete="off">
+    <h2 style="margin-top:28px">你知道自己的 MBTI 吗？</h2>
+    <p class="sub">知道就直接选，不知道也没关系，回答 12 个旅行小问题就能测出来。</p>
+    <div class="choices">
+      <button class="big" id="goPick" type="button"><b>知道，直接选</b><span>四个字母点一下，十秒出结果</span></button>
+      <button class="big" id="goQuiz" type="button"><b>不知道，帮我测</b><span>12 道题，都是旅行里会遇到的情境</span></button>
+    </div>
+  </div>
+
+  <div class="panel hide" id="s-pick">
+    <h2>选出你的四个字母</h2>
+    <p class="sub">每一组选一个，右边的车票会跟着变。</p>
+    <div id="segs"></div>
+    <div class="row"><button class="btn" id="pickDone" type="button">生成我的攻略</button><button class="btn ghost" data-back type="button">返回</button></div>
+  </div>
+
+  <div class="panel hide" id="s-quiz">
+    <div class="prog"><i id="progBar" style="width:0%"></i></div>
+    <div class="qn" id="qNum"></div>
+    <div class="q" id="qText"></div>
+    <div id="qOpts"></div>
+    <div class="row"><button class="btn ghost" id="qBack" type="button">上一题</button><button class="btn ghost" data-back type="button">回到开始</button></div>
+  </div>
+
+  <div class="res hide" id="s-result">
+    <div class="panel">
+      <h2 id="rTitle"></h2>
+      <p class="sub" id="rSub"></p>
+      <div class="meters" id="meters"></div>
+      <div class="summary" id="summary"></div>
+    </div>
+    <div class="swap"><span>换个出发城市：</span><div class="cities" id="cities2"></div></div>
+    <h3 id="routeTitle">为你挑的三条路线</h3>
+    <div class="mapbox" id="map"></div>
+    <p class="mapnote" id="mapNote">地图上是大致位置，出发前请用地图 App 再确认。</p>
+    <div id="routes"></div>
+    <h3 id="restTitle"></h3>
+    <div class="two">
+      <div class="box"><b id="restHead"></b><ul id="restList"></ul></div>
+      <div class="box"><b>你的避雷清单</b><ul id="avoidList"></ul></div>
+    </div>
+    <div class="row"><button class="btn" id="again" type="button">换个类型看看</button><button class="btn ghost" id="copyBtn" type="button">复制分享文字</button></div>
+    <div class="toast" id="toast" role="status"></div>
+    <p class="note">路线是示例内容，出发前请再查一次当天的公车、台铁班次和店家营业时间。</p>
+  </div>
+</section>
+
+<aside class="side">
+  <div class="ticket" id="ticket">
+    <div class="t-top"><span>台湾旅行人格 · 名片式车票</span><span>学生票</span></div>
+    <div class="t-route"><span id="tFrom">出发地</span><span class="ar">→</span><span id="tDest">？？？</span></div>
+    <div class="t-type" id="tType">????</div>
+    <div class="t-name" id="tName">等你来选</div>
+    <div class="t-tag" id="tTag">你的旅行人格会出现在这里</div>
+    <div class="t-cut"></div>
+    <div class="t-meta"><span id="tPace">节奏：待定</span><span>有效期：本学期每个周末</span></div>
+    <div class="stamp hide" id="stamp">已出票<br><span id="stCity">台中</span>站</div>
+  </div>
+  <div id="shareWrap" class="hide">
+    <div class="row"><button class="btn" id="mkImg" type="button">生成分享图</button></div>
+    <img id="shareImg" class="hide" alt="旅行人格车票分享图">
+    <p class="hint" id="imgHint"></p>
+  </div>
+</aside>
+</div></main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DIMS=[
+  {k:'EI',a:['E','外向','人多才热闹，边走边跟人聊'],b:['I','内向','需要独处回血，怕人挤人']},
+  {k:'SN',a:['S','实感','吃到、摸到、逛到才算玩过'],b:['N','直觉','更在乎氛围、故事和风景']},
+  {k:'TF',a:['T','思考','看性价比和效率'],b:['F','情感','跟着感觉走，在乎心情']},
+  {k:'JP',a:['J','计划','行程排好才安心'],b:['P','随性','走到哪算哪']}
+];
+const P={
+  INTJ:['路线建筑师','你的行程表比景点还好看'],INTP:['冷知识考古员','每个老房子背后的故事你都想知道'],
+  ENTJ:['一日八站指挥官','效率是你的旅行信仰'],ENTP:['临时起意冒险家','原计划只是用来推翻的'],
+  INFJ:['日落收藏家','一天只要一个好看的黄昏就够了'],INFP:['雨天书店漫游者','下雨反而是你的好天气'],
+  ENFJ:['带队暖场团长','你负责让整团人都玩得开心'],ENFP:['夜市灵感捕手','每个摊位都可能是今天的惊喜'],
+  ISTJ:['准点台铁乘客','车次、末班车、备案，全都在你手机里'],ISFJ:['老店回头客','好吃的店你会去第二次、第三次'],
+  ESTJ:['效率打卡王','一天走完别人两天的量'],ESFJ:['伴手礼采购官','每个人的礼物你都记得'],
+  ISTP:['单车慢骑独行侠','一个人一台 YouBike 就能出发'],ISFP:['巷弄拍照手','你总能找到别人没拍过的角度'],
+  ESTP:['刺激项目先锋','能玩的项目一个都不放过'],ESFP:['美食现场派对王','哪里热闹哪里就有你']
+};
+const Q=[
+  ['EI','周六一早醒来，你更想：',['约几个同学一起出去玩','自己一个人随便走走']],
+  ['EI','逛夜市逛了两小时，你现在：',['越逛越兴奋，再来一摊','有点累了，想找地方安静坐着']],
+  ['EI','青旅里有人邀你一起去喝东西：',['好啊，认识新朋友','礼貌拒绝，想早点休息']],
+  ['SN','到了一个新景点，你第一件事是：',['先找当地有名的小吃','先站着感受一下这里的气氛']],
+  ['SN','你更容易被哪种介绍吸引：',['“人均 100 台币吃到撑”','“一栋藏着百年故事的老房子”']],
+  ['SN','回去后你最常跟朋友分享的是：',['吃了什么、买了什么','看到什么画面、有什么感受']],
+  ['TF','两家店二选一，你会看：',['评价和价格，哪家划算','哪家看起来更有感觉']],
+  ['TF','同伴走累了想回去，但还有一个点没去：',['算一下时间，能去就快去','听他的，下次再来']],
+  ['TF','旅行最让你满足的是：',['花最少的钱玩到最多','有一个让你记很久的瞬间']],
+  ['JP','出发前一天晚上，你：',['查好车次和每个点的时间','大概知道去哪就行']],
+  ['JP','原定的店没开，你会：',['马上打开备案','太好了，有理由乱逛了']],
+  ['JP','你的手机相册里旅行截图多半是：',['车票、地图、营业时间','随手拍的路边和招牌']]
+];
+// v: [E+, N+, F+, P+] fit weights
+const CITIES=['台北','台中','台南','高雄','花莲'];
+const R={
+'台北':[
+  {n:'大稻埕老街 + 河边夕阳',d:'大稻埕',v:[0,.5,.7,.3],why:'百年老街和淡水河日落，一个下午刚好',s:[['14:00','迪化街','南北货、茶行、老建筑改的小店'],['16:00','大稻埕老街区','巷子里的咖啡馆坐一下'],['17:30','大稻埕码头','看淡水河日落，周末常有市集']],rain:'迪化街大多有骑楼，带伞照样能逛。'},
+  {n:'淡水老街到渔人码头',d:'淡水',v:[.2,.5,.7,.3],why:'坐捷运就能到，海边日落是招牌',s:[['14:00','捷运淡水站','出站就是老街'],['15:00','淡水老街','阿给、鱼丸汤边走边吃'],['16:00','红毛城','老城堡和领事官邸'],['17:30','渔人码头','情人桥看日落']],rain:'红毛城有室内展区，或者窝在老街的店里吃东西。'},
+  {n:'象山看 101 夜景',d:'象山',v:[-.2,.4,.5,.2],why:'爬二三十分钟就能看到整个信义区',s:[['16:30','象山步道入口','台阶多，穿好走的鞋'],['17:15','观景平台','先看日落，再等 101 亮灯'],['19:00','信义区','下山去吃晚饭']],rain:'步道湿滑别去，改去信义区诚品或 101 室内。'},
+  {n:'士林夜市暴食',d:'士林夜市',v:[1,-.8,-.2,.5],why:'台北最有名的夜市之一，越晚越热闹',s:[['18:00','捷运剑潭站','出站过马路就到'],['18:30','士林夜市','大鸡排、蚵仔煎、生炒花枝'],['20:30','夜市周边小店','吃饱再逛衣服和小物']],rain:'夜市有地下美食区，雨天也能吃。'},
+  {n:'故宫半日深度看',d:'故宫',v:[-.5,.4,-.2,-.4],why:'适合喜欢看懂东西的人，提前做功课更好',s:[['09:30','台北故宫博物院','早点到，人比较少'],['12:30','故宫附近','午饭'],['14:00','至善园','故宫旁边的中式庭园，安静']],rain:'本身就是室内行程，雨天最合适。'},
+  {n:'北投温泉放空',d:'北投',v:[-.6,.1,.5,.3],why:'坐捷运就能泡温泉',s:[['13:00','新北投站','出站就是温泉区'],['13:30','北投温泉博物馆','老公共浴场改的'],['14:30','地热谷','冒白烟的温泉池，只能看不能泡'],['16:00','泡汤','公共浴池或旅馆的个人汤屋']],rain:'下雨泡温泉反而更舒服。'},
+  {n:'华山 + 松菸文创',d:'松山文创园区',v:[-.2,.7,.6,.4],why:'看展、逛设计小店，整天都在室内外切换',s:[['11:00','华山1914文化创意产业园区','老酒厂改的展区'],['13:30','附近午饭','忠孝新生一带'],['15:00','松山文创园区','老烟厂，旁边就是诚品生活']],rain:'展馆都在室内，雨天照常。'},
+  {n:'九份 + 平溪放天灯',d:'九份',v:[.3,.5,.8,-.5],why:'要转车，适合提前查好班次的人',s:[['09:00','出发去平溪线','台铁到瑞芳转平溪线'],['10:30','十分老街','铁轨边放天灯'],['14:00','转往九份','从瑞芳搭公车上山'],['16:30','九份老街','等傍晚红灯笼亮起来'],['19:00','回台北','注意回程末班车']],rain:'九份雨天也有雾气氛，但阶梯很滑，平溪放天灯可能取消。'},
+  {n:'西门町随便逛',d:'西门町',v:[.9,-.5,-.2,.7],why:'不用计划，走出捷运就能玩',s:[['14:00','西门町','服饰、潮牌、小吃都集中在这'],['16:00','西门红楼','老建筑里的创意小店'],['18:00','阿宗面线','站着吃的老字号']],rain:'商店密集，跑几步就能进室内。'}
+],
+'台中':[
+  {n:'海线日落：梧栖渔港 + 高美湿地',d:'高美湿地',v:[0,.6,.8,.3],why:'台中最有名的日落点',s:[['14:30','梧栖渔港','先吃一轮海鲜、烤小卷'],['16:30','高美湿地','踩进浅滩，等风车背后的日落'],['18:30','回市区','路上找地方吃晚饭']],rain:'改去清水的台中港区艺术中心看展，或者留在渔港的室内市场吃。'},
+  {n:'老城文青线：宫原眼科到审计新村',d:'审计新村',v:[.3,.2,.4,.2],why:'台中最经典的一条，吃、逛、拍都有',s:[['10:30','宫原眼科','老眼科改成的冰淇淋店'],['11:30','第四信用合作社','同一家的另一间老建筑'],['12:30','台中第二市场','吃午饭，小吃摊很多'],['15:00','审计新村','老宿舍改成的文创小店和市集']],rain:'转去国立台湾美术馆，室内展厅免费。'},
+  {n:'绿园道慢走：勤美诚品到国美馆',d:'草悟道',v:[-.5,.7,.5,.6],why:'一路有树有长椅，随时可以停下来',s:[['11:00','勤美诚品绿园道','先逛书店和小店'],['13:00','草悟道','沿着绿带一路往南走'],['14:30','范特喜绿光计划','老宿舍改成的小店和咖啡馆'],['16:00','国立台湾美术馆','看展或在草坪发呆']],rain:'改成勤美诚品 + 国家歌剧院，两个都是室内。'},
+  {n:'夜市暴食：一中街到逢甲夜市',d:'逢甲夜市',v:[1,-.8,-.2,.5],why:'人多、摊多，越晚越有气氛',s:[['16:00','一中街','学生商圈，先垫垫肚子'],['18:30','逢甲夜市','台中最大的夜市之一'],['21:30','逢甲周边','还没吃够就继续']],rain:'很多店有骑楼，带伞照逛；雨太大就改去百货美食街。'},
+  {n:'东海大学 + 东海艺术街',d:'东海大学',v:[-.8,.7,.6,.4],why:'平日几乎没什么人',s:[['10:00','路思义教堂','贝聿铭参与设计的教堂'],['11:00','东海校园','相思林和文理大道'],['12:30','东海乳品小栈','学校自产的牛奶和冰淇淋'],['14:00','东海艺术街','小巷里的咖啡馆和小店']],rain:'改去国家歌剧院，室内就很好逛。'},
+  {n:'七期现代线：歌剧院 + 秋红谷',d:'国家歌剧院',v:[.3,.5,0,-.2],why:'看看台中最现代的一面',s:[['13:00','台中国家歌剧院','先逛建筑，可以查有没有演出'],['15:00','秋红谷','下凹式的城市公园'],['17:00','新光三越中港店','吃饭逛街一次解决']],rain:'歌剧院和百货都在室内。'},
+  {n:'鹿港古镇一日',d:'鹿港',v:[.2,-.2,.5,-.5],why:'要搭客运，适合提前查班次',s:[['09:30','出发去鹿港','从台中搭客运，约一小时'],['11:00','鹿港天后宫','周边就是老街'],['12:00','老街小吃','蚵仔煎、面线糊'],['14:00','九曲巷、摸乳巷','窄巷子，适合拍照'],['16:30','回程','注意末班车']],rain:'改去鹿港民俗文物馆，或在骑楼下慢慢吃。'},
+  {n:'大坑步道 + 芋圆',d:'大坑',v:[-.3,-.5,-.3,-.2],why:'想动一动、出点汗的时候',s:[['08:30','大坑登山步道','挑一条短的先走'],['11:30','东东芋圆','爬完山吃冰'],['13:00','回市区','下午留给休息']],rain:'步道很滑，改去国美馆。'},
+  {n:'望高寮看夜景',d:'望高寮',v:[-.6,.7,.8,.5],why:'大肚山上看整个台中夜景',s:[['16:30','上大肚山','公车少，建议骑车或叫车'],['17:30','望高寮夜景公园','先看日落再等灯亮'],['19:30','下山吃晚饭','南屯一带']],rain:'雨天看不到什么，改去勤美诚品书店。'},
+  {n:'丽宝乐园一日',d:'丽宝乐园',v:[.9,-.6,-.3,-.3],why:'刺激设施 + Outlet 玩一整天',s:[['09:30','出发去后里','提前查接驳车或客运'],['10:30','丽宝乐园','先冲刺激项目'],['15:00','丽宝 Outlet','逛街吃饭'],['18:30','摩天轮','傍晚坐最好看']],rain:'户外设施可能暂停，改成逛 Outlet。'}
+],
+'台南':[
+  {n:'赤崁楼 + 神农街',d:'神农街',v:[0,.6,.6,.3],why:'台南最有味道的一段老城',s:[['15:00','赤崁楼','荷兰时期留下的古迹'],['16:30','水仙宫市场一带','附近随便吃'],['18:30','神农街','晚上亮灯的老街，最好拍']],rain:'改去台南市美术馆，就在孔庙旁边。'},
+  {n:'安平古堡 + 树屋',d:'安平',v:[.1,.4,.5,.2],why:'历史和小吃都有，适合第一次来',s:[['10:00','安平古堡','台湾最早的城堡之一'],['11:30','安平老街','虾饼、豆花、蜜饯'],['13:30','安平树屋','榕树把老仓库整个包起来']],rain:'老街骑楼下慢慢吃，树屋有部分是室内。'},
+  {n:'小吃扫街：国华街到保安路',d:'国华街',v:[.6,-.9,-.2,.6],why:'台南就是来吃的',s:[['07:30','牛肉汤','台南人的早餐，早去才有'],['11:00','国华街','一条街吃一个下午'],['15:00','保安路','碗粿、米糕、冰品']],rain:'小吃店都在室内，几乎不受影响。'},
+  {n:'奇美博物馆',d:'奇美博物馆',v:[-.4,.4,-.1,-.4],why:'西洋艺术、乐器、兵器收藏很完整',s:[['10:00','奇美博物馆','建筑外观像欧洲宫殿'],['13:00','都会公园','博物馆外面的大草地'],['15:00','回市区','傍晚去吃小吃']],rain:'整个都在室内，雨天正好。'},
+  {n:'花园夜市',d:'花园夜市',v:[1,-.7,-.1,.4],why:'台南最大的夜市，只在周四、周六、周日开',s:[['18:00','花园夜市','先绕一圈再决定吃什么'],['20:00','继续吃','摊位很多，不怕吃不完']],rain:'露天夜市，雨大可能收摊，改去国华街吃小吃。'},
+  {n:'孔庙 + 府中街 + 林百货',d:'林百货',v:[-.3,.5,.4,.2],why:'安静的老城散步线',s:[['10:00','台南孔庙','全台第一座孔庙'],['11:00','府中街','对面的小巷，小店很多'],['13:30','林百货','日治时期的百货公司，顶楼有神社遗迹']],rain:'林百货和美术馆都在室内。'},
+  {n:'四草绿色隧道',d:'四草',v:[-.5,.6,.7,-.1],why:'坐竹筏穿过红树林',s:[['14:00','四草绿色隧道','搭竹筏，约半小时'],['15:30','四草周边','看看湿地'],['17:00','回市区','路上去安平看日落']],rain:'竹筏可能停开，改去台南市美术馆。'},
+  {n:'蓝晒图 + 西门商圈',d:'蓝晒图文创园区',v:[.2,.3,.2,.5],why:'拍照、逛街、吃饭在同一区',s:[['15:00','蓝晒图文创园区','墙上的蓝晒图很好拍'],['16:30','新光三越西门店','就在旁边'],['18:00','附近晚饭','往国华街方向走']],rain:'转进百货就好。'}
+],
+'高雄':[
+  {n:'驳二 + 大港桥',d:'驳二艺术特区',v:[.1,.6,.4,.4],why:'港边老仓库改的艺术区',s:[['14:00','驳二艺术特区','仓库里的展览和小店'],['16:30','大港桥','可以旋转的跨港桥'],['18:00','盐埕区','老街区吃晚饭']],rain:'驳二仓库大多在室内。'},
+  {n:'旗津渡轮 + 海产',d:'旗津',v:[.4,-.3,.4,.4],why:'坐几分钟渡轮就到海岛',s:[['15:00','鼓山渡轮站','坐渡轮过海'],['15:30','旗津老街','租脚踏车或直接吃海产'],['17:00','旗津海水浴场','看海和日落']],rain:'改去高雄市立美术馆。'},
+  {n:'西子湾 + 英国领事馆看日落',d:'西子湾',v:[-.1,.5,.8,.2],why:'高雄最经典的日落点',s:[['15:30','打狗英国领事馆','山坡上的老红砖建筑'],['17:00','西子湾','海边等日落'],['18:30','哈玛星一带','吃晚饭']],rain:'领事馆有室内展，下雨也能看。'},
+  {n:'六合夜市',d:'六合夜市',v:[1,-.8,-.2,.5],why:'交通方便，捷运站走过去就到',s:[['18:30','六合夜市','木瓜牛奶、海产粥'],['20:30','美丽岛站','顺便看光之穹顶']],rain:'雨大可以先躲进美丽岛站。'},
+  {n:'莲池潭龙虎塔',d:'莲池潭',v:[0,.3,.3,.3],why:'湖边的庙宇和塔，很有台湾味',s:[['15:00','龙虎塔','从龙口进、虎口出'],['16:00','莲池潭环湖','沿湖慢慢走'],['17:30','左营','附近吃晚饭']],rain:'改去卫武营艺术文化中心。'},
+  {n:'美丽岛站 + 流行音乐中心',d:'流行音乐中心',v:[.3,.6,.3,.2],why:'看看高雄的新建筑',s:[['15:00','美丽岛站','光之穹顶玻璃艺术'],['16:30','高雄流行音乐中心','港边造型很特别'],['18:00','真爱码头','看港口夜景']],rain:'美丽岛站在室内，流行音乐中心可以查有没有室内演出。'},
+  {n:'佛光山 + 佛陀纪念馆',d:'佛陀纪念馆',v:[-.5,.5,.6,-.3],why:'很大很安静，适合放空',s:[['09:30','出发去大树区','搭客运或包车'],['10:30','佛陀纪念馆','大佛和长长的步道'],['13:00','素食午餐','纪念馆里就有']],rain:'有长廊和室内馆，雨天也能逛。'},
+  {n:'卫武营 + 都会公园',d:'卫武营',v:[-.3,.6,.2,-.1],why:'亚洲很大的单一屋顶剧院',s:[['14:00','卫武营国家艺术文化中心','波浪屋顶下面可以随便走'],['16:00','卫武营都会公园','旁边的大公园'],['19:30','看演出','提前查节目订票']],rain:'屋顶下面就能避雨。'}
+],
+'花莲':[
+  {n:'七星潭看海',d:'七星潭',v:[-.4,.6,.8,.4],why:'花莲最好看的海湾之一',s:[['06:00','七星潭','早起看海上日出'],['08:00','附近早餐','回市区吃扁食'],['10:00','回民宿补觉','下午再出门']],rain:'海边风大，改去花莲文创园区。'},
+  {n:'东大门夜市',d:'东大门夜市',v:[1,-.7,0,.5],why:'花莲最大的夜市，摊位集中',s:[['18:00','东大门夜市','原住民烤肉、炸蛋葱油饼'],['20:00','附近散步','走去海边']],rain:'部分区域有遮棚。'},
+  {n:'花莲文创园区 + 市区老街',d:'花莲文创园区',v:[0,.5,.4,.4],why:'走路就能逛完的市区线',s:[['14:00','花莲文创园区','老酒厂改的'],['15:30','中山路一带','老街和小吃'],['17:00','扁食、炸弹葱油饼','花莲名吃']],rain:'园区里有室内展。'},
+  {n:'太鲁阁峡谷',d:'太鲁阁',v:[-.2,.5,.6,-.5],why:'台湾最有名的峡谷',s:[['08:30','出发去太鲁阁','建议包车或参加一日游'],['10:00','可开放的步道','2024 年地震后部分步道封闭'],['15:00','回市区','傍晚休息']],rain:'雨天落石风险高，不建议去。出发前一定要查太鲁阁国家公园最新公告。'},
+  {n:'骑车沿海',d:'花莲海岸',v:[-.3,0,-.2,.6],why:'市区到海边有自行车道',s:[['15:00','租脚踏车','火车站附近就有'],['15:30','沿海自行车道','往七星潭方向骑'],['17:30','海边看傍晚','骑累就停']],rain:'雨天别骑车，改去花莲文创园区。'}
+]
+};
+const REST={
+'台北':{I:['华山园区里的草地：周末有活动，平日很安静','故宫旁的至善园：人很少','大稻埕码头的河堤：适合坐着发呆','诚品书店：走累了随时进去坐'],E:['西门町：人多店多，永远热闹','士林夜市：越晚越有气氛','大稻埕码头周末市集','信义区周末的街头表演']},
+'台中':{I:['国立台湾美术馆户外草坪：免费，人少','东海大学校园：平日很安静','审计新村背后的小巷：比主街安静','草悟道沿路的长椅：走累了随时坐'],E:['逢甲夜市：人越多越有气氛','一中街：学生多，小吃密集','审计新村周末市集：可以跟摊主聊天','草悟道周末：常有街头表演']},
+'台南':{I:['孔庙里面的大树下：很安静','台南市美术馆顶楼','安平树屋的步道','府中街的小咖啡馆'],E:['花园夜市：周四、周六、周日最热闹','国华街：吃不完的小吃','神农街晚上：人多但很有气氛','蓝晒图周边的百货商圈']},
+'高雄':{I:['卫武营的大屋顶下面：可以坐很久','西子湾海边：傍晚以外的时间人不多','佛陀纪念馆的长廊','驳二外面的草地'],E:['六合夜市：观光客最多','驳二周末市集','真爱码头夜景','旗津老街']},
+'花莲':{I:['七星潭清晨：几乎没人','花莲文创园区的角落咖啡馆','市区的独立书店','海边自行车道的休息点'],E:['东大门夜市：花莲最热闹的地方','中山路老街','花莲文创园区周末活动','民宿交谊厅：认识其他旅人']}
+};
+const C={
+'迪化街':[25.0560,121.5100],'大稻埕老街区':[25.0570,121.5095],'大稻埕码头':[25.0563,121.5079],
+'捷运淡水站':[25.1680,121.4456],'淡水老街':[25.1700,121.4400],'红毛城':[25.1754,121.4329],'渔人码头':[25.1832,121.4113],
+'象山步道入口':[25.0275,121.5700],'观景平台':[25.0272,121.5765],'信义区':[25.0340,121.5645],
+'捷运剑潭站':[25.0848,121.5251],'士林夜市':[25.0880,121.5241],'台北故宫博物院':[25.1024,121.5485],'至善园':[25.1010,121.5470],
+'新北投站':[25.1370,121.5030],'北投温泉博物馆':[25.1365,121.5070],'地热谷':[25.1378,121.5115],
+'华山1914文化创意产业园区':[25.0441,121.5294],'松山文创园区':[25.0440,121.5606],
+'十分老街':[25.0413,121.7752],'九份老街':[25.1097,121.8445],'西门町':[25.0421,121.5079],'西门红楼':[25.0420,121.5065],'阿宗面线':[25.0436,121.5078],
+'梧栖渔港':[24.2920,120.5070],'高美湿地':[24.3119,120.5497],'宫原眼科':[24.1376,120.6839],'第四信用合作社':[24.1407,120.6815],
+'台中第二市场':[24.1430,120.6780],'审计新村':[24.1440,120.6630],'勤美诚品绿园道':[24.1510,120.6635],'草悟道':[24.1490,120.6640],
+'范特喜绿光计划':[24.1450,120.6620],'国立台湾美术馆':[24.1413,120.6629],'一中街':[24.1495,120.6855],'逢甲夜市':[24.1750,120.6460],
+'路思义教堂':[24.1789,120.6006],'东海校园':[24.1810,120.6000],'东海乳品小栈':[24.1830,120.5990],'东海艺术街':[24.1860,120.5940],
+'台中国家歌剧院':[24.1630,120.6400],'秋红谷':[24.1680,120.6400],'新光三越中港店':[24.1650,120.6440],
+'鹿港天后宫':[24.0590,120.4350],'老街小吃':[24.0545,120.4330],'九曲巷、摸乳巷':[24.0530,120.4330],
+'大坑登山步道':[24.1840,120.7470],'东东芋圆':[24.1780,120.7280],'望高寮夜景公园':[24.1310,120.5910],
+'丽宝乐园':[24.3260,120.6990],'丽宝 Outlet':[24.3250,120.6950],
+'赤崁楼':[22.9975,120.2025],'水仙宫市场一带':[22.9970,120.1980],'神农街':[22.9975,120.1965],
+'安平古堡':[23.0015,120.1606],'安平老街':[23.0010,120.1620],'安平树屋':[23.0030,120.1590],
+'国华街':[22.9945,120.1985],'保安路':[22.9885,120.2000],'奇美博物馆':[22.9348,120.2262],'花园夜市':[23.0110,120.2000],
+'台南孔庙':[22.9905,120.2040],'府中街':[22.9900,120.2035],'林百货':[22.9920,120.2000],'四草绿色隧道':[23.0190,120.1360],
+'蓝晒图文创园区':[22.9870,120.1970],'新光三越西门店':[22.9865,120.1965],
+'驳二艺术特区':[22.6200,120.2820],'大港桥':[22.6190,120.2800],'盐埕区':[22.6250,120.2850],
+'鼓山渡轮站':[22.6200,120.2700],'旗津老街':[22.6130,120.2680],'旗津海水浴场':[22.6100,120.2650],
+'打狗英国领事馆':[22.6190,120.2640],'西子湾':[22.6250,120.2620],'六合夜市':[22.6320,120.2990],'美丽岛站':[22.6315,120.3020],
+'龙虎塔':[22.6820,120.2940],'高雄流行音乐中心':[22.6180,120.2930],'真爱码头':[22.6180,120.2900],'佛陀纪念馆':[22.7560,120.4430],
+'卫武营国家艺术文化中心':[22.6240,120.3410],'卫武营都会公园':[22.6270,120.3460],
+'七星潭':[24.0280,121.6280],'东大门夜市':[23.9750,121.6110],'花莲文创园区':[23.9760,121.6080],'中山路一带':[23.9790,121.6050],
+'可开放的步道':[24.1580,121.6210],'租脚踏车':[23.9930,121.6010],'沿海自行车道':[24.0100,121.6250]
+};
+const COL=['#e2412a','#1257c7','#d68a00'];
+let map=null,mapLayers=[];
+function drawMap(top){
+  if(!window.L){$('map').classList.add('hide');$('mapNote').textContent='地图没加载出来，可能是网络问题，刷新试试。';return;}
+  if(!map){map=L.map('map',{scrollWheelZoom:false});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);}
+  mapLayers.forEach(l=>map.removeLayer(l));mapLayers=[];
+  const all=[];
+  top.forEach((r,i)=>{
+    const pts=r.s.map(s=>C[s[1]]?[C[s[1]],s[1]]:null).filter(Boolean);
+    const g=L.layerGroup();
+    if(pts.length>1)L.polyline(pts.map(p=>p[0]),{color:COL[i],weight:3,dashArray:'6 6'}).addTo(g);
+    pts.forEach((p,j)=>{L.circleMarker(p[0],{radius:8,color:'#fff',weight:2,fillColor:COL[i],fillOpacity:1}).bindTooltip(`路线${i+1} · ${j+1}. ${p[1]}`).addTo(g);all.push(p[0]);});
+    g.addTo(map);mapLayers.push(g);r._pts=pts.map(p=>p[0]);
+  });
+  setTimeout(()=>{map.invalidateSize();if(all.length)map.fitBounds(all,{padding:[30,30]});},50);
+}
+function focusRoute(i,top){if(!map||!top[i]._pts.length)return;map.fitBounds(top[i]._pts,{padding:[40,40],maxZoom:15});$('map').scrollIntoView({behavior:'smooth',block:'center'});}
+let lastTop=[];
+$('routes').addEventListener('click',e=>{const b=e.target.closest('[data-focus]');if(b)focusRoute(+b.dataset.focus,lastTop);});
+let sel={EI:'I',SN:'N',TF:'F',JP:'P'},ans=[],qi=0,cur='',city='台中';
+try{const c=localStorage.getItem('twTripCity');if(CITIES.includes(c))city=c;}catch(e){}
+const startTxt=()=>$('startIn').value.trim();
+const fromTxt=()=>startTxt()||city;
+function renderCities(){for(const id of ['cities','cities2'])$(id).innerHTML=CITIES.map(c=>`<button type="button" id="${id}-${c}" data-c="${c}" aria-pressed="${c===city}">${c}</button>`).join('');$('tFrom').textContent=fromTxt();$('stCity').textContent=city;}
+for(const id of ['cities','cities2'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;city=b.dataset.c;try{localStorage.setItem('twTripCity',city)}catch(x){}renderCities();if(id==='cities2'&&cur)result(cur);});
+$('startIn').addEventListener('input',()=>{$('tFrom').textContent=fromTxt();});
+renderCities();
+const show=id=>{for(const s of ['s-start','s-pick','s-quiz','s-result'])$(s).classList.toggle('hide',s!==id);window.scrollTo({top:0,behavior:'smooth'})};
+const typeOf=o=>o.EI+o.SN+o.TF+o.JP;
+function setTicket(t,dest,pace,done){
+  $('tType').textContent=t;$('tName').textContent=P[t][0];$('tTag').textContent=P[t][1];
+  $('tDest').textContent=dest||'？？？';$('tPace').textContent=pace||'节奏：待定';$('stamp').classList.toggle('hide',!done);
+  $('shareWrap').classList.toggle('hide',!done);
+}
+function renderSegs(){
+  $('segs').innerHTML=DIMS.map(d=>`<div class="seg">${[d.a,d.b].map(x=>`<button type="button" id="seg-${x[0]}" data-k="${d.k}" data-v="${x[0]}" aria-pressed="${sel[d.k]===x[0]}"><b>${x[0]}</b>${x[1]}<small>${x[2]}</small></button>`).join('')}</div>`).join('');
+  setTicket(typeOf(sel),'','',false);
+}
+$('segs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel[b.dataset.k]=b.dataset.v;renderSegs();});
+function renderQ(){
+  const q=Q[qi];$('progBar').style.width=(qi/Q.length*100)+'%';
+  $('qNum').textContent=`第 ${qi+1} / ${Q.length} 题`;$('qText').textContent=q[1];
+  $('qOpts').innerHTML=q[2].map((t,i)=>`<button class="opt" type="button" id="opt-${i}" data-i="${i}">${t}</button>`).join('');
+  $('qBack').disabled=qi===0;
+}
+$('qOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;ans[qi]=+b.dataset.i;
+  if(qi<Q.length-1){qi++;renderQ();}else{const o={};for(const d of DIMS){let a=0;Q.forEach((q,i)=>{if(q[0]===d.k&&ans[i]===0)a++});o[d.k]=a>=2?d.a[0]:d.b[0];}result(typeOf(o));}});
+$('qBack').addEventListener('click',()=>{if(qi>0){qi--;renderQ();}});
+function result(t){
+  cur=t;const has=c=>t.includes(c);
+  const u=[has('E')?1:-1,has('N')?1:-1,has('F')?1:-1,has('P')?1:-1];
+  const top=R[city].map(r=>({r,sc:r.v.reduce((s,x,i)=>s+x*u[i],0)})).sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.r);
+  const n=Math.max(2,Math.min(5,2+has('E')+has('J')+has('T')));
+  const start=has('J')?'8:30 前出门':'11 点后慢慢出门';
+  $('tFrom').textContent=fromTxt();$('stCity').textContent=city;setTicket(t,top[0].d,`节奏：每天 ${n} 个点 · ${start}`,true);
+  $('rTitle').textContent=`${t} · ${P[t][0]}`;$('rSub').textContent=P[t][1];
+  const M=[['行程密度',n*20,`每天约 ${n} 个点`],['人潮容忍',has('E')?85:30,has('E')?'越热闹越好':'能避就避'],['计划精度',has('J')?90:30,has('J')?'精确到车次':'只定方向'],['氛围需求',has('N')?85:35,has('N')?'看风景和故事':'吃到逛到最重要']];
+  $('meters').innerHTML=M.map(m=>`<div class="m"><span>${m[0]}</span><div class="bar"><i style="width:${m[1]}%"></i></div><em>${m[2]}</em></div>`).join('');
+  $('summary').textContent=`建议你${start}，一天排 ${n} 个点左右。`+(has('I')?'中间一定要留一段独处时间，人多的地方挑平日或早上去。':'可以多排夜市、市集这种人多的地方，约上朋友会更好玩。')+(has('T')?'选店看评价和价格就好，不用为了网红店排长队。':'别把行程塞太满，给自己留出慢慢感受的时间。')+`下面的时间按从${city}市区出发估算`+(startTxt()?`，从“${startTxt()}”出发请自己加减路上的时间。`:'。');
+  $('routeTitle').textContent=`${city}：为你挑的三条路线`;
+  lastTop=top;
+  $('routes').innerHTML=top.map((r,i)=>`<article class="route"><h4><span class="dot" style="background:${COL[i]}"></span>${i+1}. ${r.n}</h4><p class="why">${r.why}</p>${has('J')?`<ul class="stops">${r.s.map(s=>`<li><time>${s[0]}</time><span><b>${s[1]}</b>　${s[2]}</span></li>`).join('')}</ul>`:`<div class="chips">${r.s.map(s=>`<span title="${s[2]}">${s[1]}</span>`).join('')}</div><p class="why" style="margin-top:8px">不用按顺序，看心情挑着去。${r.s[1]?r.s[1][2]+'。':''}</p>`}<div class="rain">下雨的话：${r.rain}</div><button class="btn ghost" type="button" data-focus="${i}">在地图上看这条</button></article>`).join('');
+  const I=has('I');$('restTitle').textContent=I?'给你的回血点和避雷':'给你的热闹点和避雷';$('restHead').textContent=I?'走累了去这里回血':'想热闹就去这里';
+  $('restList').innerHTML=REST[city][I?'I':'E'].map(x=>`<li>${x}</li>`).join('');
+  const av=[I?'周末傍晚最热门的夜市主街，会挤到让你没电':'整天都是博物馆和步道，你会觉得无聊',has('N')?'纯逛街购物的行程，会觉得少了点什么':'只能看不能吃的展览连排两个以上',has('T')?'排队超过一小时的网红店，性价比太低':'为了赶行程一天跑五个点，没时间感受',has('J')?'不查回程班次就去海线或山区，回来的车很少':'热门店不订位就去，临时去很容易扑空'];
+  $('avoidList').innerHTML=av.map(x=>`<li>${x}</li>`).join('');
+  $('shareImg').classList.add('hide');$('imgHint').textContent='';$('toast').textContent='';
+  try{localStorage.setItem('twTripType',t);localStorage.setItem('twTripCity',city)}catch(e){}
+  show('s-result');
+  drawMap(top);
+}
+function drawImg(){
+  const t=cur,c=document.createElement('canvas'),W=900,H=520;c.width=W;c.height=H;const g=c.getContext('2d');
+  const F='"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+  g.fillStyle='#1257c7';g.fillRect(0,0,W,H);
+  g.fillStyle='#ffe2cf';g.beginPath();g.roundRect(40,40,W-80,H-80,24);g.fill();
+  g.fillStyle='#1257c7';g.beginPath();g.arc(40,330,16,0,7);g.arc(W-40,330,16,0,7);g.fill();
+  g.strokeStyle='rgba(59,34,22,.35)';g.setLineDash([10,8]);g.lineWidth=3;g.beginPath();g.moveTo(60,330);g.lineTo(W-60,330);g.stroke();g.setLineDash([]);
+  g.fillStyle='#3b2216';g.font=`700 22px ${F}`;g.fillText('台湾旅行人格 · 名片式车票',80,90);
+  {const tx=`${fromTxt()} → ${$('tDest').textContent}`;let fs=40;do{g.font=`900 ${fs}px ${F}`;fs-=2;}while(g.measureText(tx).width>W-260&&fs>18);g.fillText(tx,80,150);}
+  g.font=`900 110px ${F}`;g.fillText(t,80,270);
+  g.font=`900 34px ${F}`;g.fillText(P[t][0],80,385);
+  g.font=`500 24px ${F}`;g.fillText(P[t][1],80,425);g.fillText($('tPace').textContent,80,460);
+  g.save();g.translate(W-170,180);g.rotate(-.25);g.strokeStyle='#e2412a';g.lineWidth=5;g.beginPath();g.arc(0,0,70,0,7);g.stroke();
+  g.fillStyle='#e2412a';g.font=`900 26px ${F}`;g.textAlign='center';g.fillText('已出票',0,-4);g.fillText(city+'站',0,30);g.restore();
+  return c.toDataURL('image/png');
+}
+$('mkImg').addEventListener('click',async()=>{try{await document.fonts.ready}catch(e){}
+  try{$('shareImg').src=drawImg();$('shareImg').classList.remove('hide');$('imgHint').textContent='手机上长按图片保存，电脑上右键另存为。';}catch(e){$('imgHint').textContent='这个浏览器生成不了图片，可以直接截图车票。';}});
+$('copyBtn').addEventListener('click',async()=>{const txt=`从${city}出发，我的台湾旅行人格是 ${cur}「${P[cur][0]}」：${P[cur][1]}。你是哪一种？`;
+  try{await navigator.clipboard.writeText(txt);$('toast').textContent='已复制，去发给朋友吧';}catch(e){$('toast').textContent=txt;}});
+$('goPick').addEventListener('click',()=>{renderSegs();show('s-pick');});
+$('goQuiz').addEventListener('click',()=>{ans=[];qi=0;renderQ();show('s-quiz');});
+$('pickDone').addEventListener('click',()=>result(typeOf(sel)));
+$('again').addEventListener('click',()=>{sel={EI:cur[0],SN:cur[1],TF:cur[2],JP:cur[3]};renderSegs();show('s-pick');});
+document.querySelectorAll('[data-back]').forEach(b=>b.addEventListener('click',()=>{setTicket('ENFP','','',false);$('tType').textContent='????';$('tName').textContent='等你来选';$('tTag').textContent='你的旅行人格会出现在这里';show('s-start');}));
+}
+</script>
+</body>
+</html>
