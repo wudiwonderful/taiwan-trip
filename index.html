@@ -102,6 +102,16 @@ body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFan
 gmp-place-autocomplete{width:100%;color-scheme:light}
 .hint2{color:var(--mute);font-size:13px;margin:6px 0 0}
 .tt{margin-top:10px;font-size:14px;font-weight:700;color:var(--sea)}
+.wishrow{display:flex;gap:8px}
+.wishrow .inp{flex:1}
+.wishes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.wishes span{display:inline-flex;align-items:center;gap:2px;background:var(--card);color:var(--cardInk);border-radius:999px;padding:2px 4px 2px 12px;font-size:15px;font-weight:500}
+.wishes button{border:0;background:transparent;color:inherit;font-size:18px;min-width:36px;min-height:36px;cursor:pointer;border-radius:50%}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--red);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.stops li.mine b{color:var(--red)}
+.chips span.mine{border-color:var(--red);color:var(--red);font-weight:700}
+.warn{font-size:13px;color:var(--red);margin:8px 0 0}
+#unplaced{margin-bottom:14px}
 .toast{min-height:1.4em;color:var(--sea);font-size:14px;margin-top:8px}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
 @media(max-width:600px){.choices,.two{grid-template-columns:minmax(0,1fr)}.big{min-height:0}.seg button small{display:none}.seg button{min-height:52px}.stamp{width:64px;height:64px;font-size:12px;top:40px}}
@@ -124,6 +134,14 @@ gmp-place-autocomplete{width:100%;color-scheme:light}
     <input class="inp" id="startIn" maxlength="40" placeholder="比如：台北车站附近的青旅" autocomplete="off">
     <div id="acWrap" class="hide"></div>
     <p class="hint2" id="acHint"></p>
+    <span class="lab" style="margin-top:18px">玩几天？</span>
+    <div class="cities" id="dayPick"></div>
+    <label class="lab" for="wishIn" style="margin-top:6px">有没有一定想去的地方？（选填）</label>
+    <div class="wishrow" id="wishRow"><input class="inp" id="wishIn" list="placeList" maxlength="30" placeholder="比如：九份、逢甲夜市" autocomplete="off"><button class="btn" id="wishAdd" type="button">添加</button></div>
+    <div id="wishAc" class="hide"></div>
+    <datalist id="placeList"></datalist>
+    <div class="wishes" id="wishList"></div>
+    <p class="hint2" id="wishHint">加进来的地方会被排进最顺路的那一天。</p>
     <h2 style="margin-top:28px">你知道自己的 MBTI 吗？</h2>
     <p class="sub">知道就直接选，不知道也没关系，回答 12 个旅行小问题就能测出来。</p>
     <div class="choices">
@@ -159,6 +177,7 @@ gmp-place-autocomplete{width:100%;color-scheme:light}
     <div class="mapbox" id="map"></div>
     <p class="mapnote" id="mapNote">地图上是大致位置，出发前请用地图 App 再确认。</p>
     <div id="routes"></div>
+    <div class="box hide" id="unplaced"></div>
     <h3 id="restTitle"></h3>
     <div class="two">
       <div class="box"><b id="restHead"></b><ul id="restList"></ul></div>
@@ -314,7 +333,7 @@ const C={
 '七星潭':[24.0280,121.6280],'东大门夜市':[23.9750,121.6110],'花莲文创园区':[23.9760,121.6080],'中山路一带':[23.9790,121.6050],
 '可开放的步道':[24.1580,121.6210],'租脚踏车':[23.9930,121.6010],'沿海自行车道':[24.0100,121.6250]
 };
-const COL=['#e2412a','#1257c7','#d68a00'];
+const COL=['#e2412a','#1257c7','#d68a00','#2a9d5c','#8a4fd1'];
 let map=null,mapLayers=[];
 function drawMap(top){
   if(!window.L){$('map').classList.add('hide');$('mapNote').textContent='地图没加载出来，可能是网络问题，刷新试试。';return;}
@@ -322,10 +341,10 @@ function drawMap(top){
   mapLayers.forEach(l=>map.removeLayer(l));mapLayers=[];
   const all=[];
   top.forEach((r,i)=>{
-    const pts=r.s.map(s=>C[s[1]]?[C[s[1]],s[1]]:null).filter(Boolean);
+    const pts=r.s.filter(x=>x.ll&&!x.g).map(x=>[x.ll,x.name]);
     const g=L.layerGroup();
     if(pts.length>1)L.polyline(pts.map(p=>p[0]),{color:COL[i],weight:3,dashArray:'6 6'}).addTo(g);
-    pts.forEach((p,j)=>{L.circleMarker(p[0],{radius:8,color:'#fff',weight:2,fillColor:COL[i],fillOpacity:1}).bindTooltip(`路线${i+1} · ${j+1}. ${p[1]}`).addTo(g);all.push(p[0]);});
+    pts.forEach((p,j)=>{L.circleMarker(p[0],{radius:8,color:'#fff',weight:2,fillColor:COL[i],fillOpacity:1}).bindTooltip(`第${i+1}天 · ${p[1]}`).addTo(g);all.push(p[0]);});
     g.addTo(map);mapLayers.push(g);r._pts=pts.map(p=>p[0]);
   });
   setTimeout(()=>{map.invalidateSize();if(all.length)map.fitBounds(all,{padding:[30,30]});},50);
@@ -360,6 +379,17 @@ async function setupAutocomplete(){
         renderCities();$('acHint').textContent=`已选：${startPlace.name}，推荐路线会按${city}来排。`;
       }catch(err){$('acHint').textContent='这个地点读取失败，可以换一个试试。';}
     });
+    const wpac=new PlaceAutocompleteElement({includedRegionCodes:['tw']});
+    wpac.id='wishAcEl';
+    $('wishAc').appendChild(wpac);$('wishAc').classList.remove('hide');$('wishRow').classList.add('hide');
+    $('wishHint').textContent='搜索想去的地方，从下拉列表里选，可以加好几个。加进来的地方会被排进最顺路的那一天。';
+    wpac.addEventListener('gmp-select',async({placePrediction})=>{
+      try{
+        const place=placePrediction.toPlace();
+        await place.fetchFields({fields:['displayName','location']});
+        addWish({name:place.displayName,ll:[place.location.lat(),place.location.lng()],g:true});
+      }catch(err){$('wishHint').textContent='这个地点读取失败，可以换一个试试。';}
+    });
   }catch(err){
     $('acWrap').classList.add('hide');$('startIn').classList.remove('hide');
     $('acHint').textContent='地址自动补全暂时用不了，直接手动输入出发地点也可以。';
@@ -378,15 +408,60 @@ async function fillTravelTimes(top){
   const from=startPlace;
   for(let i=0;i<top.length;i++){
     const el=$('tt-'+i);if(!el)continue;
-    const first=top[i].s.find(s=>C[s[1]]);
+    const first=top[i].s.find(x=>x.ll);
     if(!first){el.textContent='';continue;}
     el.textContent='正在计算从你的出发地过去要多久…';
     try{
-      const t=await travelTime(from,C[first[1]]);
+      const t=await travelTime(from,first.ll);
       if(startPlace!==from)return;
-      el.textContent=t?`从“${from.name}”搭大众运输到第一站「${first[1]}」约 ${t.min} 分钟（${t.km.toFixed(1)} 公里）`:`从“${from.name}”到「${first[1]}」查不到大众运输路线，可能要骑车或叫车。`;
+      el.textContent=t?`从“${from.name}”搭大众运输到第一站「${first.name}」约 ${t.min} 分钟（${t.km.toFixed(1)} 公里）`:`从“${from.name}”到「${first.name}」查不到大众运输路线，可能要骑车或叫车。`;
     }catch(err){el.textContent='路程时间暂时算不出来，请用地图 App 查一下。';}
   }
+}
+let nDays=2,wishes=[];
+try{const d=+localStorage.getItem('twTripDays');if(d>=1&&d<=5)nDays=d;}catch(e){}
+function renderDays(){$('dayPick').innerHTML=[1,2,3,4,5].map(d=>`<button type="button" id="day-${d}" data-d="${d}" aria-pressed="${d===nDays}">${d} 天</button>`).join('');}
+$('dayPick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;nDays=+b.dataset.d;try{localStorage.setItem('twTripDays',nDays)}catch(x){}renderDays();});
+renderDays();
+$('placeList').innerHTML=Object.keys(C).map(k=>`<option value="${k}"></option>`).join('');
+function renderWishes(){$('wishList').innerHTML=wishes.map((w,i)=>`<span>${esc(w.name)}<button type="button" data-rm="${i}" aria-label="删除${esc(w.name)}">×</button></span>`).join('');}
+function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function addWish(w){if(!w.name)return;if(wishes.some(x=>x.name===w.name))return;if(wishes.length>=8){$('wishHint').textContent='最多加 8 个地方。';return;}wishes.push(w);renderWishes();}
+function addTypedWish(){const t=$('wishIn').value.trim();if(!t)return;
+  const key=C[t]?t:Object.keys(C).find(k=>k.includes(t)||t.includes(k));
+  addWish(key?{name:key,ll:C[key],g:false}:{name:t,ll:null,g:false});$('wishIn').value='';}
+$('wishAdd').addEventListener('click',addTypedWish);
+$('wishIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTypedWish();}});
+$('wishList').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;wishes.splice(+b.dataset.rm,1);renderWishes();});
+const km=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));};
+const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?(+m[1])*60+(+m[2]):null;};
+const fmt=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const centroid=d=>{const p=d.s.filter(x=>x.ll);return p.length?[p.reduce((a,x)=>a+x.ll[0],0)/p.length,p.reduce((a,x)=>a+x.ll[1],0)/p.length]:CENTER[city];};
+function insertStop(d,stop){let best=d.s.length,bc=1e9;
+  for(let p=0;p<=d.s.length;p++){const prev=d.s.slice(0,p).reverse().find(x=>x.ll),next=d.s.slice(p).find(x=>x.ll);let c=0;
+    if(prev)c+=km(prev.ll,stop.ll);if(next)c+=km(stop.ll,next.ll);if(prev&&next)c-=km(prev.ll,next.ll);if(c<bc){bc=c;best=p;}}
+  d.s.splice(best,0,stop);}
+function retime(d,early){let cur=toMin(d.s[0]&&d.s[0].t);if(cur==null)cur=early?9*60:10*60+30;
+  d.s.forEach((x,i)=>{x.t=fmt(cur);const nx=d.s[i+1];const dur=x.mine?90:75;
+    const tr=(x.ll&&nx&&nx.ll)?Math.max(10,Math.round(km(x.ll,nx.ll)*3.3/5)*5)+10:15;cur+=dur+(nx?tr:0);});
+  if(cur>22*60)d.warn.push('这天排得比较满，可以删掉一两个点，或者把其中一个挪到别的天。');}
+function buildDays(sorted,N,early){
+  const days=sorted.slice(0,N).map(r=>({n:r.n,why:r.why,rain:r.rain,d:r.d,s:r.s.map(x=>({t:x[0],name:x[1],note:x[2],ll:C[x[1]]||null})),ins:false,warn:[]}));
+  days.forEach(d=>d.s.forEach(x=>{if(wishes.some(w=>w.name===x.name))x.mine=true;}));
+  const inPlan=n=>days.some(d=>d.s.some(x=>x.name===n));
+  const todo=wishes.filter(w=>w.ll&&!inPlan(w.name)),noLL=wishes.filter(w=>!w.ll);
+  const nearest=w=>{let bi=0,bd=1e9;days.forEach((d,i)=>{const k=km(centroid(d),w.ll);if(k<bd){bd=k;bi=i;}});return {bi,bd};};
+  const far=todo.filter(w=>nearest(w).bd>25),near=todo.filter(w=>nearest(w).bd<=25);
+  if(far.length&&N>=2){
+    const ord=[];let pos=startPlace?[startPlace.lat,startPlace.lng]:CENTER[city];const left=far.slice();
+    while(left.length){left.sort((a,b)=>km(pos,a.ll)-km(pos,b.ll));const w=left.shift();ord.push(w);pos=w.ll;}
+    days[N-1]={n:'你的心愿日',why:'你点名想去的地方离推荐路线比较远，单独排一天更从容。',rain:'出发前查一下这些地方有没有室内的部分，下雨的话可以和晴天对调。',d:ord[0].name,
+      s:ord.map(w=>({t:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g})),ins:true,warn:[],wish:true};
+  }else near.push(...far);
+  near.forEach(w=>{const {bi,bd}=nearest(w);const d=days[bi];insertStop(d,{t:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g});d.ins=true;
+    if(bd>25)d.warn.push(`「${w.name}」离这天其他地方约 ${Math.round(bd)} 公里，记得多留交通时间。`);});
+  days.forEach(d=>{if(d.ins)retime(d,early);});
+  return {days,noLL};
 }
 setupAutocomplete();
 let sel={EI:'I',SN:'N',TF:'F',JP:'P'},ans=[],qi=0,cur='',city='台中';
@@ -421,17 +496,23 @@ $('qBack').addEventListener('click',()=>{if(qi>0){qi--;renderQ();}});
 function result(t){
   cur=t;const has=c=>t.includes(c);
   const u=[has('E')?1:-1,has('N')?1:-1,has('F')?1:-1,has('P')?1:-1];
-  const top=R[city].map(r=>({r,sc:r.v.reduce((s,x,i)=>s+x*u[i],0)})).sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.r);
+  const sorted=R[city].map(r=>({r,sc:r.v.reduce((s,x,i)=>s+x*u[i],0)})).sort((a,b)=>b.sc-a.sc).map(x=>x.r);
+  const N=Math.min(nDays,sorted.length);
+  const plan=buildDays(sorted,N,has('J'));const top=plan.days;
   const n=Math.max(2,Math.min(5,2+has('E')+has('J')+has('T')));
   const start=has('J')?'8:30 前出门':'11 点后慢慢出门';
-  $('tFrom').textContent=fromTxt();$('stCity').textContent=city;setTicket(t,top[0].d,`节奏：每天 ${n} 个点 · ${start}`,true);
+  $('tFrom').textContent=fromTxt();$('stCity').textContent=city;setTicket(t,top[0].d,`${N} 天 · 每天约 ${n} 个点 · ${start}`,true);
   $('rTitle').textContent=`${t} · ${P[t][0]}`;$('rSub').textContent=P[t][1];
   const M=[['行程密度',n*20,`每天约 ${n} 个点`],['人潮容忍',has('E')?85:30,has('E')?'越热闹越好':'能避就避'],['计划精度',has('J')?90:30,has('J')?'精确到车次':'只定方向'],['氛围需求',has('N')?85:35,has('N')?'看风景和故事':'吃到逛到最重要']];
   $('meters').innerHTML=M.map(m=>`<div class="m"><span>${m[0]}</span><div class="bar"><i style="width:${m[1]}%"></i></div><em>${m[2]}</em></div>`).join('');
   $('summary').textContent=`建议你${start}，一天排 ${n} 个点左右。`+(has('I')?'中间一定要留一段独处时间，人多的地方挑平日或早上去。':'可以多排夜市、市集这种人多的地方，约上朋友会更好玩。')+(has('T')?'选店看评价和价格就好，不用为了网红店排长队。':'别把行程塞太满，给自己留出慢慢感受的时间。')+(startPlace?'每条路线下面会显示从你的出发地过去要多久，路线内的时间按到达第一站后开始算。':`下面的时间按从${city}市区出发估算`+(startTxt()?`，从“${startTxt()}”出发请自己加减路上的时间。`:'。'));
-  $('routeTitle').textContent=`${city}：为你挑的三条路线`;
+  $('routeTitle').textContent=`${city}：你的 ${N} 天行程`;
   lastTop=top;
-  $('routes').innerHTML=top.map((r,i)=>`<article class="route"><h4><span class="dot" style="background:${COL[i]}"></span>${i+1}. ${r.n}</h4><p class="why">${r.why}</p>${has('J')?`<ul class="stops">${r.s.map(s=>`<li><time>${s[0]}</time><span><b>${s[1]}</b>　${s[2]}</span></li>`).join('')}</ul>`:`<div class="chips">${r.s.map(s=>`<span title="${s[2]}">${s[1]}</span>`).join('')}</div><p class="why" style="margin-top:8px">不用按顺序，看心情挑着去。${r.s[1]?r.s[1][2]+'。':''}</p>`}<div class="tt" id="tt-${i}"></div><div class="rain">下雨的话：${r.rain}</div><button class="btn ghost" type="button" data-focus="${i}">在地图上看这条</button></article>`).join('');
+  const tag=x=>x.mine?'<span class="tag">你想去</span>':'';
+  const gnote=r=>r.s.some(x=>x.g)?'<p class="warn" style="color:var(--mute)">用 Google 搜到的地点不会画在地图上，行程里有排进去。</p>':'';
+  $('routes').innerHTML=top.map((r,i)=>`<article class="route"><h4><span class="dot" style="background:${COL[i]}"></span>第 ${i+1} 天 · ${esc(r.n)}</h4><p class="why">${esc(r.why)}${r.ins&&!r.wish?' 加入你想去的地方后，时间重新估算过。':''}</p>${has('J')?`<ul class="stops">${r.s.map(x=>`<li class="${x.mine?'mine':''}"><time>${x.t}</time><span><b>${esc(x.name)}</b>${tag(x)}　${esc(x.note)}</span></li>`).join('')}</ul>`:`<div class="chips">${r.s.map(x=>`<span class="${x.mine?'mine':''}" title="${esc(x.note)}">${esc(x.name)}</span>`).join('')}</div><p class="why" style="margin-top:8px">不用按顺序，看心情挑着去。</p>`}${r.warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}${gnote(r)}<div class="tt" id="tt-${i}"></div><div class="rain">下雨的话：${esc(r.rain)}</div><button class="btn ghost" type="button" data-focus="${i}">在地图上看这天</button></article>`).join('');
+  $('unplaced').classList.toggle('hide',!plan.noLL.length);
+  $('unplaced').innerHTML=plan.noLL.length?`<b>这些地方还没收录位置，没法自动排进去</b>请自己安排进空闲的时间：${plan.noLL.map(w=>esc(w.name)).join('、')}。有 Google 地图密钥的话，用搜索框添加就能自动排。`:'';
   const I=has('I');$('restTitle').textContent=I?'给你的回血点和避雷':'给你的热闹点和避雷';$('restHead').textContent=I?'走累了去这里回血':'想热闹就去这里';
   $('restList').innerHTML=REST[city][I?'I':'E'].map(x=>`<li>${x}</li>`).join('');
   const av=[I?'周末傍晚最热门的夜市主街，会挤到让你没电':'整天都是博物馆和步道，你会觉得无聊',has('N')?'纯逛街购物的行程，会觉得少了点什么':'只能看不能吃的展览连排两个以上',has('T')?'排队超过一小时的网红店，性价比太低':'为了赶行程一天跑五个点，没时间感受',has('J')?'不查回程班次就去海线或山区，回来的车很少':'热门店不订位就去，临时去很容易扑空'];
@@ -460,7 +541,7 @@ function drawImg(){
 }
 $('mkImg').addEventListener('click',async()=>{try{await document.fonts.ready}catch(e){}
   try{$('shareImg').src=drawImg();$('shareImg').classList.remove('hide');$('imgHint').textContent='手机上长按图片保存，电脑上右键另存为。';}catch(e){$('imgHint').textContent='这个浏览器生成不了图片，可以直接截图车票。';}});
-$('copyBtn').addEventListener('click',async()=>{const txt=`从${city}出发，我的台湾旅行人格是 ${cur}「${P[cur][0]}」：${P[cur][1]}。你是哪一种？`;
+$('copyBtn').addEventListener('click',async()=>{const txt=`在${city}玩 ${nDays} 天，我的台湾旅行人格是 ${cur}「${P[cur][0]}」：${P[cur][1]}。你是哪一种？`;
   try{await navigator.clipboard.writeText(txt);$('toast').textContent='已复制，去发给朋友吧';}catch(e){$('toast').textContent=txt;}});
 $('goPick').addEventListener('click',()=>{renderSegs();show('s-pick');});
 $('goQuiz').addEventListener('click',()=>{ans=[];qi=0;renderQ();show('s-quiz');});
