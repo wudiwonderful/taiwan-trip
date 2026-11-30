@@ -255,6 +255,9 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .tabs button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .pane>h3:first-child{margin-top:4px}
 @media(min-width:601px){.tabs{flex-wrap:wrap;overflow:visible}}
+input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;text-align:left;line-height:1.4}
+input[type=date].inp::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date].inp::-webkit-calendar-picker-indicator{opacity:.7}
 .pane>.swap:first-child{margin-top:0}
 @media(max-width:600px){.stepper span{display:none}.stepper .now span{display:block;white-space:nowrap}}
 </style>
