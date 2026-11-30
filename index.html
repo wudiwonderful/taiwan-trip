@@ -161,14 +161,17 @@ select.inp{appearance:auto}
 <section>
   <div class="panel" id="s-start">
     <button class="btn ghost hide resume" id="resume" type="button"></button>
-    <h2>你从哪里出发？</h2>
-    <p class="sub">先选城市，路线会按这个城市来推荐。</p>
-    <div class="cities" id="cities"></div>
+    <h2>从哪里出发，去哪里玩？</h2>
+    <p class="sub">出发地和目的地可以不一样，比如从台中出发去台北玩。</p>
+    <span class="lab">从哪里出发</span>
+    <div class="cities" id="origins"></div>
     <label class="lab" for="startIn">具体出发地点（选填）</label>
     <input class="inp" id="startIn" maxlength="40" placeholder="比如：台北车站附近的青旅" autocomplete="off">
     <div id="acWrap" class="hide"></div>
     <p class="hint2" id="acHint"></p>
-    <span class="lab" style="margin-top:18px">玩几天？</span>
+    <span class="lab" style="margin-top:18px">去哪里玩</span>
+    <div class="cities" id="cities"></div>
+    <span class="lab" style="margin-top:6px">玩几天？</span>
     <div class="cities" id="dayPick"></div>
     <div class="grid2">
       <label class="fld" for="dateIn">出发日期<input class="inp" type="date" id="dateIn"></label>
@@ -218,6 +221,7 @@ select.inp{appearance:auto}
     <h3 id="routeTitle">为你挑的三条路线</h3>
     <div class="mapbox" id="map"></div>
     <p class="mapnote" id="mapNote">地图上是大致位置，出发前请用地图 App 再确认。</p>
+    <div class="box hide" id="legBox"></div>
     <div id="routes"></div>
     <div class="box hide" id="unplaced"></div>
     <p class="mapnote" id="wxNote">天气数据来自 Open-Meteo，仅供参考。</p>
@@ -437,8 +441,8 @@ async function setupAutocomplete(){
         const la=place.location.lat(),ln=place.location.lng();
         startPlace={name:place.displayName||place.formattedAddress,lat:la,lng:ln};
         $('startIn').value=startPlace.name;
-        city=nearestCity(la,ln);try{localStorage.setItem('twTripCity',city)}catch(x){}
-        renderCities();$('acHint').textContent=`已选：${startPlace.name}，推荐路线会按${city}来排。`;
+        originCity=nearestCity(la,ln);try{localStorage.setItem('twTripOrigin',originCity)}catch(x){}
+        renderOrigins();$('acHint').textContent=`已选出发地：${startPlace.name}。`;
       }catch(err){$('acHint').textContent='这个地点读取失败，可以换一个试试。';}
     });
     const wpac=new PlaceAutocompleteElement({includedRegionCodes:['tw']});
@@ -466,8 +470,8 @@ async function travelTime(from,to){
   return {min:Math.round(parseInt(rt.duration)/60),km:(rt.distanceMeters||0)/1000};
 }
 async function fillTravelTimes(top){
-  if(!KEY||!startPlace)return;
-  const from=startPlace;
+  if(!KEY)return;
+  const from=isFar()?{name:STATION[city]+'附近',lat:CENTER[city][0],lng:CENTER[city][1]}:(startPlace||{name:originCity+'市区',lat:CENTER[originCity][0],lng:CENTER[originCity][1]});const tok=P0;
   for(let i=0;i<top.length;i++){
     const el=$('tt-'+i);if(!el)continue;
     const first=top[i].s.find(x=>x.ll);
@@ -475,7 +479,7 @@ async function fillTravelTimes(top){
     el.textContent='正在计算从你的出发地过去要多久…';
     try{
       const t=await travelTime(from,first.ll);
-      if(startPlace!==from)return;
+      if(P0!==tok)return;
       el.textContent=t?`从“${from.name}”搭大众运输到第一站「${first.name}」约 ${t.min} 分钟（${t.km.toFixed(1)} 公里）`:`从“${from.name}”到「${first.name}」查不到大众运输路线，可能要骑车或叫车。`;
     }catch(err){el.textContent='路程时间暂时算不出来，请用地图 App 查一下。';}
   }
@@ -539,11 +543,11 @@ function buildDays(sorted,N,early){
   const nearest=w=>{let bi=0,bd=1e9;days.forEach((d,i)=>{const k=km(centroid(d),w.ll);if(k<bd){bd=k;bi=i;}});return {bi,bd};};
   const far=todo.filter(w=>nearest(w).bd>25),near=todo.filter(w=>nearest(w).bd<=25);
   if(far.length&&N>=2){
-    const ord=[];let pos=startPlace?[startPlace.lat,startPlace.lng]:CENTER[city];const left=far.slice();
+    const ord=[];let pos=baseLL();const left=far.slice();
     while(left.length){left.sort((a,b)=>km(pos,a.ll)-km(pos,b.ll));const w=left.shift();ord.push(w);pos=w.ll;}
     days[N-1]={n:'你的心愿日',why:'你点名想去的地方离推荐路线比较远，单独排一天更从容。',rain:'出发前查一下这些地方有没有室内的部分，下雨的话可以和晴天对调。',d:ord[0].name,
       s:ord.map(w=>({t:'',t0:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g})),ins:true,warn:[],wish:true};
-    {const k=km(startPlace?[startPlace.lat,startPlace.lng]:CENTER[city],ord[0].ll);if(k>60)days[N-1].warn.push(`「${ord[0].name}」离你的出发地约 ${Math.round(k)} 公里，单程可能要 2 小时以上，建议当天早点出发，或者在附近住一晚。`);}
+    {const k=km(baseLL(),ord[0].ll);if(k>60)days[N-1].warn.push(`「${ord[0].name}」离${isFar()?'住的地方':'你的出发地'}约 ${Math.round(k)} 公里，单程可能要 2 小时以上，建议当天早点出发，或者在附近住一晚。`);}
   }else near.push(...far);
   near.forEach(w=>{const {bi,bd}=nearest(w);const d=days[bi];insertStop(d,{t:'',t0:'',name:w.name,note:'你想去的地方',ll:w.ll,mine:true,g:w.g});d.ins=true;
     if(bd>25)d.warn.push(`「${w.name}」离这天其他地方约 ${Math.round(bd)} 公里，记得多留交通时间。`);});
@@ -554,11 +558,18 @@ setupAutocomplete();
 let sel={EI:'I',SN:'N',TF:'F',JP:'P'},ans=[],qi=0,cur='',city='台中';
 try{const c=localStorage.getItem('twTripCity');if(CITIES.includes(c))city=c;}catch(e){}
 const startTxt=()=>$('startIn').value.trim();
-const fromTxt=()=>startTxt()||city;
+let originCity='台中';try{const o=localStorage.getItem('twTripOrigin');if(CITIES.includes(o))originCity=o;}catch(e){}
+const fromTxt=()=>startTxt()||originCity;
+const originLL=()=>startPlace?[startPlace.lat,startPlace.lng]:CENTER[originCity];
+const legKm=()=>km(originLL(),CENTER[city]);
+const isFar=()=>legKm()>30;
+const baseLL=()=>isFar()?CENTER[city]:originLL();
+function renderOrigins(){$('origins').innerHTML=CITIES.map(c=>`<button type="button" id="origins-${c}" data-c="${c}" aria-pressed="${c===originCity}">${c}</button>`).join('');$('tFrom').textContent=fromTxt();}
+$('origins').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;originCity=b.dataset.c;startPlace=null;$('startIn').value='';$('acHint').textContent='';try{localStorage.setItem('twTripOrigin',originCity)}catch(x){}renderOrigins();});
 function renderCities(){for(const id of ['cities','cities2'])$(id).innerHTML=CITIES.map(c=>`<button type="button" id="${id}-${c}" data-c="${c}" aria-pressed="${c===city}">${c}</button>`).join('');$('tFrom').textContent=fromTxt();$('stCity').textContent=city;}
 for(const id of ['cities','cities2'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;city=b.dataset.c;try{localStorage.setItem('twTripCity',city)}catch(x){}renderCities();if(id==='cities2'&&cur)result(cur);});
 $('startIn').addEventListener('input',()=>{startPlace=null;$('tFrom').textContent=fromTxt();});
-renderCities();
+renderCities();renderOrigins();
 const show=id=>{for(const s of ['s-start','s-pick','s-quiz','s-result'])$(s).classList.toggle('hide',s!==id);window.scrollTo({top:0,behavior:'smooth'})};
 const typeOf=o=>o.EI+o.SN+o.TF+o.JP;
 function setTicket(t,dest,pace,done){
@@ -592,7 +603,7 @@ const openWarn=i=>{const dt=dayDate(i);if(!dt)return '';const D=P0.days;let h=''
 const money=n=>'NT$'+Math.round(n).toLocaleString('en-US');
 function dayCost(d){let tk=0,tr=0;d.s.forEach(x=>{if(TICKET[x.name])tk+=TICKET[x.name];});
   const pts=d.s.filter(x=>x.ll);for(let k=1;k<pts.length;k++){const dk=km(pts[k-1].ll,pts[k].ll);tr+=dk>30?Math.round(dk*2.5):30;}
-  const base=startPlace?[startPlace.lat,startPlace.lng]:CENTER[city];if(pts.length){const dk=km(base,pts[0].ll);tr+=(dk>30?Math.round(dk*2.5):40)*2;}
+  const base=baseLL();if(pts.length){const dk=km(base,pts[0].ll);tr+=(dk>30?Math.round(dk*2.5):40)*2;}
   return {tk,tr,food:TIER[P0.tier].food};}
 function renderPlan(){
   const has=P0.has,D=P0.days,tag=x=>x.mine?'<span class="tag">你想去</span>':'';
@@ -609,17 +620,25 @@ function renderPlan(){
   $('unplaced').classList.toggle('hide',!P0.noLL.length);
   $('unplaced').innerHTML=P0.noLL.length?`<b>这些地方还没收录位置，没法自动排进去</b>请自己安排进空闲的时间：${P0.noLL.map(w=>esc(w.name)).join('、')}。用搜索框添加就能自动排。`:'';
   $('wxNote').textContent=(P0.wxNote?P0.wxNote+'。':'')+'天气数据来自 Open-Meteo，仅供参考。';
-  renderBudget();renderToday();
+  renderBudget();renderToday();renderLeg();
 }
+let legReal=null;
+function renderLeg(){const el=$('legBox');if(!isFar()){el.classList.add('hide');return;}
+  const k=legKm(),est=Math.round((k/70+0.6)*2)/2,fare=Math.round(k*2.2/10)*10;
+  const tx=legReal?`搭大众运输约 ${legReal.min>=60?Math.floor(legReal.min/60)+' 小时 '+(legReal.min%60)+' 分钟':legReal.min+' 分钟'}（Google 实时估算）`:`搭台铁或高铁大约 ${est} 小时`;
+  el.innerHTML=`<b>去程和回程</b>从「${esc(fromTxt())}」到${city}（${STATION[city]}）约 ${Math.round(k)} 公里，${tx}，单程车费约 ${money(fare)}（台铁粗估，高铁会贵一些）。第 1 天出发前算好到达时间，到了先去住处放行李；最后一天记得留出回程的时间，提前买好车票。`;
+  el.classList.remove('hide');}
+async function fetchLeg(){legReal=null;if(!KEY||!isFar())return;const tok=P0;try{const o=originLL();const t=await travelTime({lat:o[0],lng:o[1]},CENTER[city]);if(P0!==tok)return;legReal=t;renderLeg();}catch(e){}}
 function renderBudget(){
   const T=TIER[P0.tier],N=P0.N,ppl=P0.ppl;const rows=P0.days.map(dayCost);
   const nights=P0.stay&&N>1?N-1:0;const stayPP=nights*T.stay;
-  const per=rows.reduce((a,c)=>a+c.tk+c.tr+c.food,0)+stayPP;
+  const leg=isFar()?Math.round(legKm()*2.2/10)*10*2:0;
+  const per=rows.reduce((a,c)=>a+c.tk+c.tr+c.food,0)+stayPP+leg;
   const spend=P0.bud?P0.bud*0.85:0,cap=P0.bud?Math.max(0,(spend-stayPP)/N):0;
   const far=P0.days.findIndex(d=>d.wish&&d.warn.length);
   let h=`<p class="sub" style="margin:0">按「${T.n}」档次估算，每人大概要 <b>${money(per)}</b>${ppl>1?`，${ppl} 个人一共约 <b>${money(per*ppl)}</b>`:''}。</p>`;
   if(P0.bud){const pct=per/P0.bud*100;h+=`<div class="bbar${per>spend?' over':''}"><i style="width:${Math.min(100,pct)}%"></i></div><p class="why">${per>spend?`超出预算了：你的预算是每人 ${money(P0.bud)}，建议留 15% 买伴手礼和应急，能用的约 ${money(spend)}。可以换省钱档次、少玩一天，或者删掉要门票的点。`:`预算够用：每人预算 ${money(P0.bud)}，预留 15% 买伴手礼和应急后，每天大约可以花 ${money(cap)}。`}</p>`;}
-  h+=`<table class="btab"><thead><tr><th>每人</th><th>交通</th><th>门票</th><th>吃饭</th><th>合计</th></tr></thead><tbody>${rows.map((c,i)=>{const t=c.tk+c.tr+c.food;return `<tr class="${cap&&t>cap?'over':''}"><td>第 ${i+1} 天</td><td>${money(c.tr)}</td><td>${money(c.tk)}</td><td>${money(c.food)}</td><td>${money(t)}</td></tr>`;}).join('')}${nights?`<tr><td>住宿 ${nights} 晚</td><td></td><td></td><td></td><td>${money(stayPP)}</td></tr>`:''}</tbody></table>`;
+  h+=`<table class="btab"><thead><tr><th>每人</th><th>交通</th><th>门票</th><th>吃饭</th><th>合计</th></tr></thead><tbody>${rows.map((c,i)=>{const t=c.tk+c.tr+c.food;return `<tr class="${cap&&t>cap?'over':''}"><td>第 ${i+1} 天</td><td>${money(c.tr)}</td><td>${money(c.tk)}</td><td>${money(c.food)}</td><td>${money(t)}</td></tr>`;}).join('')}${nights?`<tr><td>住宿 ${nights} 晚</td><td></td><td></td><td></td><td>${money(stayPP)}</td></tr>`:''}${leg?`<tr><td>城际交通（来回）</td><td>${money(leg)}</td><td></td><td></td><td>${money(leg)}</td></tr>`:''}</tbody></table>`;
   if(N>1&&P0.stay)h+=`<p class="why"><b>住宿建议：</b>住在${STATION[city]}附近最方便，去每天的路线都好转车。${far>=0?`第 ${far+1} 天要去「${esc(P0.days[far].d)}」比较远，可以考虑前一晚住在那附近。`:''}订好以后把地址和确认号记在下面的备忘里。</p>`;
   h+='<p class="mapnote">金额都是粗估：门票是大概价格，交通按公车、台铁估算，记得带学生证，很多景点有学生价。</p>';
   $('budgetBox').innerHTML=h;
@@ -649,7 +668,7 @@ async function fetchWeather(){
 }
 function swapDays(i,j){if(!P0||i<0||j<0||i>=P0.N||j>=P0.N)return;const D=P0.days;[D[i],D[j]]=[D[j],D[i]];renderPlan();drawMap(D);fillTravelTimes(D);saveState();}
 $('s-result').addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b)return;const [i,j]=b.dataset.swap.split(',').map(Number);swapDays(i,j);});
-function saveState(){if(!P0)return;try{localStorage.setItem('twTripPlan',JSON.stringify({t:P0.t,city,nDays,date:P0.start,ppl:P0.ppl,bud:P0.bud,tier:P0.tier,stay:P0.stay,wishes,start:startPlace,startTxt:$('startIn').value,order:P0.days.map(d=>d.n)}));}catch(e){}}
+function saveState(){if(!P0)return;try{localStorage.setItem('twTripPlan',JSON.stringify({t:P0.t,city,nDays,date:P0.start,ppl:P0.ppl,bud:P0.bud,tier:P0.tier,stay:P0.stay,wishes,start:startPlace,startTxt:$('startIn').value,origin:originCity,order:P0.days.map(d=>d.n)}));}catch(e){}}
 const PACK=['证件：入台证、通行证或护照、学生证','悠游卡或一卡通','台币现金（夜市很多只收现金）','雨伞或轻便雨衣','充电宝和充电线','手机网卡或流量','常用药','旅游保险单'];
 function renderPack(){let done={};try{done=JSON.parse(localStorage.getItem('twTripPack')||'{}');}catch(e){}
   $('pack').innerHTML=PACK.map((p,i)=>`<li><label><input type="checkbox" id="pk-${i}" data-pk="${i}"${done[i]?' checked':''}>${p}</label></li>`).join('');}
@@ -670,7 +689,7 @@ let saved=null;try{saved=JSON.parse(localStorage.getItem('twTripPlan')||'null');
 if(saved&&saved.t&&P[saved.t]){$('resume').textContent=`继续上次的行程：${saved.city} · ${saved.nDays} 天${saved.date?' · '+saved.date.slice(5).replace('-','/')+' 出发':''} · ${saved.t}`;$('resume').classList.remove('hide');}
 $('resume').addEventListener('click',()=>{const s1=saved;if(!s1)return;if(CITIES.includes(s1.city))city=s1.city;nDays=s1.nDays||2;renderDays();
   if(s1.date)$('dateIn').value=s1.date;$('pplIn').value=String(s1.ppl||1);$('budIn').value=s1.bud||'';$('tierIn').value=s1.tier||'mid';$('stayIn').checked=s1.stay!==false;
-  wishes=Array.isArray(s1.wishes)?s1.wishes:[];renderWishes();startPlace=s1.start||null;$('startIn').value=s1.startTxt||'';renderCities();
+  wishes=Array.isArray(s1.wishes)?s1.wishes:[];renderWishes();startPlace=s1.start||null;$('startIn').value=s1.startTxt||'';if(CITIES.includes(s1.origin))originCity=s1.origin;renderCities();renderOrigins();
   sel={EI:s1.t[0],SN:s1.t[1],TF:s1.t[2],JP:s1.t[3]};result(s1.t,s1);});
 function result(t,restore){
   cur=t;const has=c=>t.includes(c);
@@ -683,7 +702,7 @@ function result(t,restore){
   const top=P0.days;
   const n=Math.max(2,Math.min(5,2+has('E')+has('J')+has('T')));
   const start=has('J')?'8:30 前出门':'11 点后慢慢出门';
-  $('tFrom').textContent=fromTxt();$('stCity').textContent=city;setTicket(t,top[0].d,`${N} 天 · 每天约 ${n} 个点 · ${start}`,true);
+  $('tFrom').textContent=fromTxt();$('stCity').textContent=city;setTicket(t,city,`${N} 天 · 每天约 ${n} 个点 · ${start}`,true);
   $('rTitle').textContent=`${t} · ${P[t][0]}`;$('rSub').textContent=P[t][1];
   const M=[['行程密度',n*20,`每天约 ${n} 个点`],['人潮容忍',has('E')?85:30,has('E')?'越热闹越好':'能避就避'],['计划精度',has('J')?90:30,has('J')?'精确到车次':'只定方向'],['氛围需求',has('N')?85:35,has('N')?'看风景和故事':'吃到逛到最重要']];
   $('meters').innerHTML=M.map(m=>`<div class="m"><span>${m[0]}</span><div class="bar"><i style="width:${m[1]}%"></i></div><em>${m[2]}</em></div>`).join('');
@@ -702,6 +721,7 @@ function result(t,restore){
   drawMap(top);
   fillTravelTimes(top);
   fetchWeather();
+  fetchLeg();
 }
 function drawImg(){
   const t=cur,c=document.createElement('canvas'),W=900,H=520;c.width=W;c.height=H;const g=c.getContext('2d');
