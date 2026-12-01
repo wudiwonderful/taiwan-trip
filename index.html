@@ -6,7 +6,7 @@
 <title>台湾旅行人格车票</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Long+Cang&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday: playful but useful, like a friend who has lived here
    IDEA an old Taiwan Railway cardboard ticket (名片式车票): your personality is the destination
@@ -155,7 +155,7 @@ select.inp{appearance:auto}
 @media(max-width:600px){.choices,.two{grid-template-columns:minmax(0,1fr)}.big{min-height:0}.seg button small{display:none}.seg button{min-height:52px}.stamp{width:64px;height:64px;font-size:12px;top:40px}}
 @media(prefers-reduced-motion:reduce){.prog i{transition:none}}
 /* ===== v2 手作海报风 ===== */
-:root{color-scheme:light;--bg:#F3F0E7;--ink:#1F1F1F;--mute:#5A564C;--sea:#2E7FE0;--seaInk:#fff;--card:#FFF9EC;--cardInk:#1F1F1F;--red:#FF5A1F;--redInk:#C8410F;--lime:#B9F06A;--yolk:#FFD84D;--soft:#FFFFFF;--line:#DCD6C6;--field:#FFFFFF;--orange:#FF5A1F;--round:"M PLUS Rounded 1c","Noto Sans SC",sans-serif;--hand:"Long Cang","Noto Sans SC",cursive}
+:root{color-scheme:light;--bg:#F5F4EC;--ink:#111111;--mute:#5E5B52;--sea:#1E92E6;--seaInk:#fff;--card:#FFFFFF;--cardInk:#111111;--red:#FE6402;--redInk:#C24A00;--lime:#B4F05A;--yolk:#B4F05A;--soft:#FFFFFF;--line:#DAD8CC;--field:#FFFFFF;--orange:#FE6402;--round:"Outfit","Zen Kaku Gothic New","Noto Sans SC",sans-serif;--hand:"Zen Kaku Gothic New","Noto Sans SC",sans-serif}
 body{background:var(--bg);color:var(--ink);letter-spacing:.04em}
 .topbar{padding:18px max(5vw,18px) 0}
 .logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
@@ -297,6 +297,41 @@ input[type=date].inp::-webkit-calendar-picker-indicator{opacity:.7}
 @media(max-width:600px){.stepper span{display:none}.stepper .now span{display:block;white-space:nowrap}.stamp{width:66px;height:66px;font-size:11px;top:56px}.snote{padding-left:16px}}
 @media(prefers-reduced-motion:reduce){.marquee p,.stamp:not(.hide){animation:none}.btn,.big,.stopbtn svg{transition:none}}
 @media print{body{background:#fff}#hero,#marq,.topbar{display:none!important}#s-result .pane,.route{display:block!important}.tabs,.daytabs{display:none!important}.snote{display:block!important}}
+/* ===== v3 日式文艺：参考配色与留白 ===== */
+body{font-family:"Zen Kaku Gothic New","Noto Sans SC",sans-serif;line-height:2;letter-spacing:.06em}
+.kicker,.logo small,.heroTag,.t-top,.t-lab,.t-no,.tabs button,.daytabs button,.stopbtn time{font-family:var(--round)}
+.logo b{font-weight:900;letter-spacing:.14em}
+.hand{font-family:inherit;font-weight:700;color:var(--ink);font-size:clamp(22px,2.6vw,30px);letter-spacing:.14em;line-height:1.7}
+.lede{line-height:2.4;letter-spacing:.14em}
+.heroArt{max-width:520px}
+.heroArt .blob{width:84%;aspect-ratio:560/660;overflow:hidden;border-radius:58% 42% 52% 48%/46% 54% 46% 54%;animation:morph 16s ease-in-out infinite}
+.heroArt .blob img{display:block;width:100%;height:100%;object-fit:cover}
+@keyframes morph{50%{border-radius:44% 56% 46% 54%/56% 42% 58% 44%}}
+.heroArt h1{top:4%;right:0;color:var(--ink);font-size:clamp(28px,4.6vw,46px);letter-spacing:.2em}
+.heroTag{left:0;top:auto;bottom:12%;background:var(--lime);color:#24360A;transform:rotate(-6deg)}
+.dot{position:absolute;border-radius:50%}
+.d1{width:clamp(36px,5vw,58px);aspect-ratio:1;background:var(--red);left:4%;top:3%}
+.d2{width:clamp(18px,2.4vw,26px);aspect-ratio:1;background:var(--sea);right:12%;bottom:2%}
+.btn.sticker{background:var(--lime);color:var(--ink);transform:rotate(-2deg)}
+.marquee{background:var(--sea)}
+.marquee p{color:#fff;font-family:var(--round);letter-spacing:.18em}
+.panel h2,.res h3{letter-spacing:.14em;font-weight:700}
+.res h3::before{content:"[ "}.res h3::after{content:" ]"}
+.today{background:var(--lime);transform:none}
+.ticket{background:#fff;transform:rotate(-1.5deg)}
+.tag,.chips span.mine{background:var(--redInk);border-color:var(--redInk)}
+.stops li.mine .stopbtn b{color:var(--redInk)}
+.t-route .ar{color:var(--redInk)}
+.cities button[aria-pressed=true],.daytabs button[aria-pressed=true],.tabs button[aria-selected=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+.stepper .now i{background:var(--lime)}
+@media(prefers-reduced-motion:no-preference){
+.heroTxt>*,.pane>*,.step:not(.hide)>*,#s-pick>*,#s-quiz>*{animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.heroTxt>*:nth-child(2),.pane>*:nth-child(2),.step>*:nth-child(2){animation-delay:.08s}
+.heroTxt>*:nth-child(3),.pane>*:nth-child(3),.step>*:nth-child(3){animation-delay:.16s}
+.heroTxt>*:nth-child(n+4),.pane>*:nth-child(n+4),.step>*:nth-child(n+4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}}
+@media(prefers-reduced-motion:reduce){.heroArt .blob{animation:none}}
+@media(max-width:860px){.heroArt{max-width:400px}}
 </style>
 </head>
 <body data-scr="s-start">
@@ -305,11 +340,8 @@ input[type=date].inp::-webkit-calendar-picker-indicator{opacity:.7}
 <span><b>台湾旅人车票</b><small>TAIWAN TRAVELER TICKET</small></span></a></header>
 <section class="hero" id="hero"><div class="heroIn">
 <div class="heroArt">
-<svg viewBox="0 0 390 440" role="img" aria-label="九份山城黄昏的插画，红灯笼亮起">
-<defs><clipPath id="heroBlob"><path d="M40 70C70 20 170 10 240 28C320 48 372 90 366 180C360 270 380 330 320 384C262 434 150 430 92 400C30 368 14 300 20 220C26 150 14 112 40 70Z"/></clipPath></defs>
-<g clip-path="url(#heroBlob)"><rect width="390" height="440" fill="#2E7FE0"/><rect y="150" width="390" height="70" fill="#FF8A3D"/><rect y="190" width="390" height="40" fill="#FF5A1F"/><circle cx="285" cy="200" r="34" fill="#FFD84D"/><path d="M0 250L60 196L104 224L160 168L220 222L262 200L330 238L390 214V440H0Z" fill="#2A3B78"/><path d="M0 300L50 270L110 292L170 252L240 296L300 270L390 300V440H0Z" fill="#1B2550"/><path d="M70 300h40v34H70zM120 310h52v40h-52zM186 296h36v50h-36zM234 318h48v34h-48z" fill="#141A3A"/><path d="M60 286q70 26 150 2t170 4" stroke="#F3F0E7" stroke-width="1.5" fill="none"/><g fill="#FF5A1F"><ellipse cx="86" cy="296" rx="6" ry="8"/><ellipse cx="122" cy="300" rx="6" ry="8"/><ellipse cx="160" cy="300" rx="6" ry="8"/><ellipse cx="200" cy="294" rx="6" ry="8"/><ellipse cx="240" cy="290" rx="6" ry="8"/><ellipse cx="282" cy="292" rx="6" ry="8"/><ellipse cx="322" cy="296" rx="6" ry="8"/></g><g fill="#FFD84D"><rect x="128" y="320" width="8" height="10"/><rect x="146" y="320" width="8" height="10"/><rect x="198" y="312" width="8" height="10"/><rect x="250" y="328" width="8" height="10"/><rect x="82" y="312" width="8" height="10"/></g><path d="M0 360q50-14 100 0t100 0 100 0 100 0V440H0Z" fill="#2E7FE0"/><path d="M30 384h40M120 396h56M230 388h44M300 404h40" stroke="#F3F0E7" stroke-width="2" stroke-linecap="round"/></g>
-<path d="M24 40l4 9 9 3-9 3-4 9-4-9-9-3 9-3z" fill="#FF5A1F"/><path d="M366 64l3 7 7 2-7 2-3 7-3-7-7-2 7-2zM356 420l3 6 6 2-6 2-3 6-3-6-6-2 6-2z" fill="#2E7FE0"/><path d="M18 360l3 6 6 2-6 2-3 6-3-6-6-2 6-2z" fill="#B9F06A"/><path d="M330 400c6-14 10-14 16 0M346 404c6-16 10-16 16 0M360 408c4-10 8-10 12 0" stroke="#5E9E2E" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M14 160c8 10 4 20 14 26M10 190c10 6 6 18 16 22" stroke="#FF8A3D" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-</svg>
+<div class="blob"><img src="hero.webp" alt="阿里山森林铁路的小火车" width="440" height="518"></div>
+<span class="dot d1" aria-hidden="true"></span><span class="dot d2" aria-hidden="true"></span>
 <h1>你是哪一种<br>旅人？</h1><span class="heroTag">which traveler?</span>
 </div>
 <div class="heroTxt">
